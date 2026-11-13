@@ -21,6 +21,7 @@ public sealed class ShopPage : MonoBehaviour
     private Text _title;
     private readonly List<ProductCard> _cards = new List<ProductCard>();
     private readonly CartridgeIconCache _icons = new CartridgeIconCache();
+    public IShopService Service => _shop;
     public ShopVisit Visit { get; private set; }
     public ShopOffer SelectedOffer { get; private set; }
     public bool AwaitingConfirmation { get; private set; }
@@ -30,8 +31,7 @@ public sealed class ShopPage : MonoBehaviour
     {
         _run = run;
         _selection = selection;
-        _shop = new ShopService(run.Economy,
-            Resources.Load<ShopSettings>(ShopSettings.ResourcePath), run.Drum);
+        _shop = run.Shop;
         _title = IntermissionWidgets.Label(transform, "Shop assortment", new Vector2(0, 0.93f), new Vector2(1, 1), 17);
         RectTransform viewport = IntermissionWidgets.Rect(transform, "Shop viewport", new Vector2(0, 0.02f), new Vector2(1, 0.92f));
         viewport.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, 0.12f);

@@ -1,7 +1,8 @@
 # Shard crafting — task 4
 
 `GameEconomy.ShardCraftingService` implements `ICraftingService` from task 0.
-No UI, service registration, RunDirector transitions, drops or shop are added.
+RunDirector creates this service before combat and supplies it to CraftingPage.
+Full runtime flow: ../README.md. The standalone example below remains valid for tests.
 
 ```csharp
 var crafting = new ShardCraftingService(runDirector.Economy,

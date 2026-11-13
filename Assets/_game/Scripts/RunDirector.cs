@@ -1,37 +1,110 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using UnityEngine;
 using GameEconomy;
+using GameEconomy.Shards;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public enum RunPhase
+{
+    Starting, Combat, ResolvingShots, CollectingLoot, Intermission, Victory, Defeat, Restarting
+}
 
 public class RunDirector : MonoBehaviour
 {
+    private const float ClearedGroupDelay = 0.2f;
+    private EnemySpawner _spawner;
+    private RunUI _ui;
+    private GameObject _serviceRoot;
+    private RunServicesSettings _services;
+    private Transform _collectionTarget;
+    private Transform _collectionMuzzle;
+
     public static RunDirector Instance { get; private set; }
     public RunEconomyContext Economy { get; private set; }
-    public bool CombatActive { get; private set; }
+    public RunPhase Phase { get; private set; } = RunPhase.Starting;
+    public bool CombatActive => Phase == RunPhase.Combat;
+    public bool AwaitingReward => Phase == RunPhase.Intermission;
+    public bool Victory => Phase == RunPhase.Victory;
+    public bool Defeated => Phase == RunPhase.Defeat;
     public int Round { get; private set; }
     public int Pack { get; private set; }
     public int PackCount { get; private set; }
-    public bool AwaitingReward { get; private set; }
     public bool ChoosingModule { get; private set; }
     public bool RewardsComplete { get; private set; }
-    public bool Victory { get; private set; }
-    public bool Defeated { get; private set; }
     public PlayerHealth PlayerHealth { get; private set; }
     public AmmoItem[] Offers { get; private set; }
     public Shooter Shooter { get; private set; }
     public BulletContainer Drum => Shooter.Container;
-    EnemySpawner _spawner;
-    RunUI _ui;
+    public ICoinCollectionService Coins { get; private set; }
+    public IShardCollectionService Shards { get; private set; }
+    public ICraftingService Crafting { get; private set; }
+    public IShopService Shop { get; private set; }
+    public event Action<RunPhase> PhaseChanged;
+
     public void Initialize(EnemySpawner spawner)
     {
-        Economy?.Dispose();
+        if (Economy != null)
+        {
+            StopAllCoroutines();
+            Economy.Dispose();
+            SetPhase(RunPhase.Starting);
+        }
+        if (_serviceRoot != null)
+        {
+            _serviceRoot.SetActive(false);
+            Destroy(_serviceRoot);
+        }
+        Coins = null;
+        Shards = null;
+        Crafting = null;
+        Shop = null;
         RunEconomySettings settings = Resources.Load<RunEconomySettings>(RunEconomySettings.ResourcePath);
         Economy = new RunEconomyContext(settings);
         Instance = this;
         _spawner = spawner;
     }
+
     private IEnumerator Start()
+    {
+        InitializeGameplay();
+        InitializeServices();
+        _ui = gameObject.AddComponent<RunUI>();
+        _ui.Initialize(this);
+        RunEconomyContext scope = Economy;
+
+        for (int wave = 1; wave <= GameScript.WaveCount; wave++)
+        {
+            yield return PlayWave(wave);
+            if (!IsCurrentRun(scope))
+            {
+                yield break;
+            }
+            yield return CollectWaveLoot();
+            if (!IsCurrentRun(scope))
+            {
+                yield break;
+            }
+            if (wave < GameScript.WaveCount)
+            {
+                GameAudio.Play(SoundCue.WaveWin);
+                ShowReward();
+                yield return new WaitUntil(() => !AwaitingReward || !IsCurrentRun(scope));
+                if (!IsCurrentRun(scope))
+                {
+                    yield break;
+                }
+            }
+        }
+        SetPhase(RunPhase.Victory);
+        GameAudio.SilenceCombat();
+        GameAudio.Play(SoundCue.GameWin);
+        Time.timeScale = 0;
+        _ui.ShowVictory();
+    }
+
+    private void InitializeGameplay()
     {
         Shooter = FindAnyObjectByType<Shooter>();
         PlayerHealth = Shooter.GetComponent<PlayerHealth>();
@@ -45,65 +118,102 @@ public class RunDirector : MonoBehaviour
         {
             oldView.gameObject.SetActive(false);
         }
-        _ui = gameObject.AddComponent<RunUI>();
-        _ui.Initialize(this);
+    }
 
-        for (int wave = 1; wave <= GameScript.WaveCount; wave++)
+    private void InitializeServices()
+    {
+        _services = Resources.Load<RunServicesSettings>(RunServicesSettings.ResourcePath);
+        if (_services == null || _services.ShardServicePrefab == null || _services.CoinDrops == null
+            || _services.AmmoDrops == null || _services.Shop == null)
         {
-            yield return PlayWave(wave);
-            if (wave < GameScript.WaveCount)
-            {
-                GameAudio.Play(SoundCue.WaveWin);
-                ShowReward(false);
-                yield return new WaitUntil(() => !AwaitingReward);
-            }
+            throw new InvalidOperationException("Missing references in Resources/Economy/RunServices.");
         }
-        Victory = true;
-        GameAudio.SilenceCombat();
-        GameAudio.Play(SoundCue.GameWin);
-        Time.timeScale = 0;
-        _ui.ShowVictory();
+        _serviceRoot = new GameObject("Run economy services");
+        _serviceRoot.transform.SetParent(transform, false);
+        StaticShooterStage stage = StaticShooterStage.Instance;
+        if (stage != null)
+        {
+            _collectionTarget = stage.CollectionTarget;
+            _collectionMuzzle = stage.Weapon.Muzzle;
+        }
+        else
+        {
+            // Keep older 2D preview scenes bootable; the main scene uses the hero's chest and muzzle.
+            _collectionTarget = new GameObject("Loot collection target (2D preview)").transform;
+            _collectionTarget.SetParent(_serviceRoot.transform, false);
+            _collectionTarget.position = Shooter.transform.position + Vector3.up * 0.8f;
+            _collectionMuzzle = Shooter.transform;
+        }
+        GameObject shardRoot = Instantiate(_services.ShardServicePrefab, _serviceRoot.transform);
+        ShardDropService shards = shardRoot.GetComponent<ShardDropService>();
+        if (shards == null)
+        {
+            throw new InvalidOperationException("Shard service prefab has no ShardDropService component.");
+        }
+        shards.Initialize(Economy, _collectionTarget, groundSurface: stage != null ? stage.GroundSurface : null);
+        Shards = shards;
+        CoinCollectionService coins = _serviceRoot.AddComponent<CoinCollectionService>();
+        coins.Initialize(Economy, _services.CoinDrops);
+        Coins = coins;
+        Crafting = new ShardCraftingService(Economy, _services.AmmoDrops, Drum);
+        Shop = new ShopService(Economy, _services.Shop, Drum);
+    }
+
+    private bool IsCurrentRun(RunEconomyContext scope)
+    {
+        return ReferenceEquals(Economy, scope) && scope.IsActive && !Defeated;
     }
 
     private IEnumerator PlayWave(int wave)
     {
         Round = wave;
+        RewardsComplete = false;
         int[][] groups = GameScript.Round(wave);
         PackCount = groups.Length;
         Time.timeScale = 1;
         Drum.Rebuild();
-
-        CombatActive = true;
+        SetPhase(RunPhase.Combat);
         for (int group = 0; group < groups.Length; group++)
         {
             Pack = group + 1;
             _ui.Note($"Волна {Round} · группа {Pack} / {PackCount}");
             float nextGroupTime = Time.time + GameScript.GroupCooldown(wave, group);
-            List<Enemy> members = new List<Enemy>();
+            var members = new List<Enemy>();
             yield return _spawner.SpawnPack(groups[group], members);
             if (group < groups.Length - 1)
             {
                 yield return WaitForNextGroup(members, nextGroupTime);
             }
         }
-
-        // Stragglers from any group must be defeated before rewards become available.
         yield return new WaitUntil(() => G.Enemies.Count == 0);
-        CombatActive = false;
+        SetPhase(RunPhase.ResolvingShots);
+        // A completed shot includes burst launches, secondary projectiles and its final status tick.
         yield return new WaitUntil(() => !Shooter.IsFiring && !Drum.IsReloading);
-        yield return new WaitForSeconds(0.6f);
+        yield return new WaitForSeconds(_services.PostCombatDelay);
+    }
+
+    private IEnumerator CollectWaveLoot()
+    {
+        SetPhase(RunPhase.CollectingLoot);
+        Time.timeScale = 1;
+        _ui.Note("Собираем добычу");
+        RunEconomyContext scope = Economy;
+        yield return Shards.CollectAll();
+        if (!IsCurrentRun(scope))
+        {
+            yield break;
+        }
+        yield return Coins.CollectAll(new CoinCollectionRequest(scope, _collectionMuzzle, _collectionTarget));
     }
 
     private static IEnumerator WaitForNextGroup(List<Enemy> members, float deadline)
     {
-        const float clearDelay = 0.2f;
         while (Time.time < deadline)
         {
             bool hasSurvivors = members.Exists(enemy => enemy != null && enemy.IsAlive);
             if (!hasSurvivors)
             {
-                // A quick clear accelerates this group even if older groups still have survivors.
-                float clearDeadline = Mathf.Min(deadline, Time.time + clearDelay);
+                float clearDeadline = Mathf.Min(deadline, Time.time + ClearedGroupDelay);
                 while (Time.time < clearDeadline)
                 {
                     yield return null;
@@ -113,18 +223,21 @@ public class RunDirector : MonoBehaviour
             yield return null;
         }
     }
-    void ShowReward(bool module)
+
+    private void ShowReward()
     {
-        CombatActive = false;
-        AwaitingReward = true;
-        ChoosingModule = module;
+        ChoosingModule = false;
         RewardsComplete = false;
-        Offers=AmmoGenerator.Offer(module); Time.timeScale=0;
+        Offers = AmmoGenerator.Offer(false);
+        SetPhase(RunPhase.Intermission);
+        Time.timeScale = 0;
         _ui.ShowReward();
     }
+
     public void Choose(int offer, int slot)
     {
-        if (!AwaitingReward || RewardsComplete || offer < 0 || offer >= Offers.Length || slot < 0 || slot >= Drum.MaxBullets)
+        if (!AwaitingReward || RewardsComplete || offer < 0 || offer >= Offers.Length
+            || slot < 0 || slot >= Drum.MaxBullets)
         {
             return;
         }
@@ -141,15 +254,14 @@ public class RunDirector : MonoBehaviour
         _ui.ShowReward();
     }
 
-    // The UI owns this explicit choice; combat completion and loot collection are unchanged.
     public bool ContinueAfterRewards()
     {
-        if (!AwaitingReward || !RewardsComplete || Defeated || !Economy.IsActive)
+        if (!AwaitingReward || !RewardsComplete || !Economy.IsActive || Round >= GameScript.WaveCount)
         {
             return false;
         }
-        AwaitingReward = false;
         _ui.HideReward();
+        SetPhase(RunPhase.Starting);
         Time.timeScale = 1;
         return true;
     }
@@ -163,22 +275,45 @@ public class RunDirector : MonoBehaviour
         Drum.SwapCartridges(first, second);
         return true;
     }
+
+    private void SetPhase(RunPhase phase)
+    {
+        if (Phase == phase)
+        {
+            return;
+        }
+        Phase = phase;
+        PhaseChanged?.Invoke(phase);
+    }
+
     public void Lose()
     {
         if (Victory || Defeated)
         {
             return;
         }
-
-        Defeated = true;
+        SetPhase(RunPhase.Defeat);
         Economy?.Dispose();
-        CombatActive = false;
-        AwaitingReward = false;
         StopAllCoroutines();
         Time.timeScale = 0;
         GameAudio.SilenceCombat();
         GameAudio.Play(SoundCue.Defeat, delay: 0.45f);
-        _ui.ShowDefeat();
+        if (_ui != null)
+        {
+            _ui.ShowDefeat();
+        }
+    }
+
+    public static void RestartCurrentScene()
+    {
+        if (Instance != null)
+        {
+            Instance.SetPhase(RunPhase.Restarting);
+            Instance.Economy?.Dispose();
+            Instance.StopAllCoroutines();
+        }
+        Time.timeScale = 1;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
     private void OnDestroy()

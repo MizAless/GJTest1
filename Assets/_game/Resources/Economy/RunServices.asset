@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dbef845d387e4039b5d91957de443110, type: 3}
+  m_Name: RunServices
+  m_EditorClassIdentifier:
+  ShardServicePrefab: {fileID: 2497852960663941077, guid: 14ffbf2374d24b544ae9e1f715f465e4, type: 3}
+  CoinDrops: {fileID: 11400000, guid: ccbdb871a8ed457ca5759eb672d0e407, type: 2}
+  AmmoDrops: {fileID: 11400000, guid: 16a8a02ad3d0452397449821412e2411, type: 2}
+  Shop: {fileID: 11400000, guid: 72d86454c1c54bb8ad336d7688cd4d4e, type: 2}
+  PostCombatDelay: 0.6

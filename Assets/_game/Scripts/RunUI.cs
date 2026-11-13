@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.SceneManagement;
 
 // A real uGUI hierarchy, available in the inspector during Play Mode.
 public class RunUI : MonoBehaviour
@@ -15,6 +14,7 @@ public class RunUI : MonoBehaviour
     RectTransform _root, _modal;
     Text _round, _note, _detailText;
     private Text _heroHealth;
+    private Text _coins;
     GameObject _detail;
     private BandolierUpgradeScreen _upgradeScreen;
     public BandolierUpgradeScreen UpgradeScreen => _upgradeScreen;
@@ -35,6 +35,9 @@ public class RunUI : MonoBehaviour
         _round=Label(top,"Round",16,6,800,26,20); _note=Label(top,"Feedback",16,32,1200,22,14);
         _heroHealth = Label(top, "Hero health", 985, 6, 235, 26, 18);
         _heroHealth.alignment = TextAnchor.MiddleRight;
+        _coins = Label(top, "Coins", 805, 6, 170, 26, 17);
+        _coins.alignment = TextAnchor.MiddleRight;
+        _coins.color = Gold;
         for (int i = 0; i < 6; i++)
         {
             int index = i;
@@ -73,6 +76,10 @@ public class RunUI : MonoBehaviour
     void TextOf(Button b,string text,Color color) { var t=b.GetComponentInChildren<Text>();t.text=text;t.color=color; }
     public void ShowReward()
     {
+        if (!_run.AwaitingReward)
+        {
+            return;
+        }
         TooltipPresenter.For(_canvas).HideAll();
         _detail.SetActive(false);
         _upgradeScreen.ShowStage();
@@ -103,12 +110,12 @@ public class RunUI : MonoBehaviour
         title.color = Gold;
         Text details = Label(_modal, "Statistics", 140, 350, 1000, 70, 22);
         details.alignment = TextAnchor.MiddleCenter;
-        details.text = "Всего выстрелов: " + _run.Shooter.CompletedShots
-            + "\nПопробуйте новый барабан в следующем забеге.";
+        int shards = _run.Economy.Inventory.GetShardSnapshot().Values.Sum();
+        details.text = "Монеты: " + _run.Economy.Inventory.Coins + " · Осколки: " + shards
+            + "\nВсего выстрелов: " + _run.Shooter.CompletedShots;
         Button restart = MakeButton(_modal, "Restart", 440, 470, 400, 65, () =>
         {
-            Time.timeScale = 1;
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            RunDirector.RestartCurrentScene();
         });
         TextOf(restart, "Новый забег · R", Gold);
     }
@@ -129,8 +136,7 @@ public class RunUI : MonoBehaviour
         title.color = new Color(1, 0.48f, 0.38f);
         Button restart = MakeButton(_modal, "Restart after defeat", 440, 430, 400, 65, () =>
         {
-            Time.timeScale = 1;
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            RunDirector.RestartCurrentScene();
         });
         TextOf(restart, "Новый забег · R", Gold);
     }
@@ -152,6 +158,7 @@ public class RunUI : MonoBehaviour
     void Update() { if(_run!=null) Refresh(); }
     void Refresh()
     {
+        _coins.text = "Монеты: " + _run.Economy.Inventory.Coins;
         if (_run.PlayerHealth != null)
         {
             _heroHealth.text = "Здоровье " + _run.PlayerHealth.Health.ToString("0") + " / " + _run.PlayerHealth.MaximumHealth.ToString("0");
@@ -165,9 +172,13 @@ public class RunUI : MonoBehaviour
         {
             _round.text = "Поражение";
         }
+        else if (_run.Phase == RunPhase.CollectingLoot)
+        {
+            _round.text = "Волна " + _run.Round + " пройдена · собираем добычу";
+        }
         else if (_run.AwaitingReward)
         {
-            _round.text = "Выбор награды · бой на паузе";
+            _round.text = "Между волнами · бой на паузе";
         }
         else
         {

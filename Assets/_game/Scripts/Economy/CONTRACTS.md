@@ -2,8 +2,9 @@
 
 Namespace: `GameEconomy`. Runtime code: `Scripts/Economy/`.
 Settings: `Resources/Economy/RunEconomySettings.asset`.
-This foundation does not spawn loot, roll craft affixes, spend shop money or
-change rewards. Interfaces have no default fake implementation.
+Runtime integration: [README.md](README.md). RunDirector owns one set of real
+services per scope; UI reuses its Shop/Crafting interfaces. Core data never
+awards resources implicitly and configuration assets remain read-only.
 
 ## Lifetime and access
 
@@ -101,7 +102,7 @@ not the logical player's ground position. Task 2 may use this target too.
 `ICraftingService.CanApply(CraftRequest) -> CraftCheck` (pure preflight).
 `ICraftingService.TryApply(CraftRequest) -> CraftResult` (rechecks and commits).
 Request: Target (AmmoItem), IsModule, Shard. Construct service with the shared
-RunEconomyContext and AmmoDropTable. No service singleton or implementation yet.
+RunEconomyContext and AmmoDropTable. RunDirector.Crafting provides the real ShardCraftingService; no global singleton.
 CraftCheck has Code, Reason, CanApply. CraftResult has Code, Reason, Succeeded,
 Affix (CraftedAffix: Property, TierName, PowerRank, Value).
 Codes: Unavailable / Ready / Success / InvalidTarget / InsufficientShards /
@@ -114,14 +115,14 @@ Service handles transaction order; UI must not spend the shard separately.
 Existing names, values and weights are retained (current T1/T2/T3 ranks 1/2/3).
 Never infer rank from Name. ShardGrade ordering is separate and T1 is best.
 Settings contain kind filters, grade rules, affix/trigger limits and module permission.
-For the future implementation: exclude N distinct weakest ranks, clamped to keep
+ShardCraftingService excludes N distinct weakest ranks, clamped to keep
 at least one available rank; then tier weight *= Pow(PowerRank, PowerWeightExponent).
 Do not include a zero-weight tier. Kind AllowAllProperties=false means ONLY the
 explicit AllowedProperties list (an empty list allows nothing).
 
 Initial proposals: Chaos=all, Ice=Chill, Lava=Burn; T1 excludes 3 weakest ranks,
 exponent 2; T2 excludes 1, exponent 1; T3 excludes 0, exponent 0. Cost=1 each.
-MaximumAdditionalProperties=2, MaximumAdditionalTriggers=1; these are FUTURE craft
+MaximumAdditionalProperties=2, MaximumAdditionalTriggers=1; these are craft
 limits, not changes to current 1/2/3/4 generation. Above-limit existing items must
 fail preflight, not lose affixes. Task 4 must implement profile refresh without
 calling BulletContainer.Rebuild (that currently resets the drum/emits Reloaded).
@@ -132,8 +133,8 @@ calling BulletContainer.Rebuild (that currently resets the drum/emits Reloaded).
 by RunEconomySettings. Initial array: 0.4 / 0.77 / 1.13 / 1.5 / 1.5 for completed
 waves 1..5, index 0 also before wave 1; larger wave numbers clamp to last value.
 Thus the last actual shop before the boss wave can reach 1.5. The curve is editable.
-Task 1 applies this to NON-COMMON weights only, normalizes and rolls, without
-mutating the shared drop table. Foundation does not connect it to AmmoGenerator.
+ShopService passes the multiplier to AmmoGenerator. Only NON-COMMON weights
+change; selection normalizes by the sum without mutating the shared drop table.
 
 ## Parallel ownership
 
@@ -161,3 +162,24 @@ RunInventory has a narrow internal TryCommitShopPurchase transaction for wallet,
 delivery and sold flag before Changed. General public inventory API is unchanged.
 Cartridge purchase refreshes the drum between waves; UI never separately pays or
 installs items. Free rewards and RunDirector stage order remain unchanged.
+
+
+## Run integration — task 6
+
+`RunDirector.Phase : RunPhase`, `PhaseChanged : event Action<RunPhase>`.
+Combat -> ResolvingShots -> CollectingLoot -> Intermission (waves 1..4) or Victory
+(wave 5). All survivors and in-flight shot work finish before collection. Shards
+and coins are awaited with scaled time running; only then the UI pauses the game.
+
+`RunDirector.Coins : ICoinCollectionService`,
+`Shards : GameEconomy.Shards.IShardCollectionService`,
+`Crafting : ICraftingService`, `Shop : IShopService` are created before the first
+spawn. The run owns the services; pages reuse them. `RunServicesSettings` loads
+from `Economy/RunServices` and references existing prefab/balance assets.
+`ContinueAfterRewards()` is the only normal UI exit and requires both free rewards.
+
+R and both restart buttons call `RunDirector.RestartCurrentScene()`: mark Restarting,
+dispose old scope, stop director coroutines, restore time and reload the saved scene.
+Defeat disposes/cancels without starting collection or victory. Unarrived loot is
+not awarded. A victorious scope keeps its wallet until restart/unload. No shop for
+wave 5 or automatic sixth wave. See README for balance and known limitations.

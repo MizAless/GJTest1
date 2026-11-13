@@ -1,8 +1,9 @@
 # Shop API ? task 1
 
-Namespace `GameEconomy`. No shop UI or RunDirector stage transition is installed.
+Namespace `GameEconomy`. RunDirector owns one service, used by ShopPage between
+waves after collection. Full runtime flow: ../README.md.
 Keep **one ShopService per RunEconomyContext**, shared by all shop pages. The
-integration task creates it after BulletContainer.Init. Do not create it in OnEnable.
+RunDirector creates it after BulletContainer.Init and before the first spawn. Do not create it in OnEnable.
 The service checks run.IsActive before Open/purchase; no subscription needs disposal.
 After run end discard the service and all visits. All calls run on Unity's main thread.
 
@@ -24,8 +25,7 @@ After run end discard the service and all visits. All calls run on Unity's main 
   against their sum. For current 55/30/12/3 weights, 0.4 produces
   55/12/4.8/1.2 (Common probability 55/73, about 75.34%); 1.5 produces
   55/45/18/4.5 (Common about 44.90%). Ordinary generation keeps multiplier=1.
-- Free between-wave rewards are unchanged. The future integration invokes the
-  shop as an additional stage. No coefficient is applied to free rewards here.
+- Free between-wave rewards are unchanged. The UI exposes the shop as an optional page after collection. No coefficient is applied to free rewards here.
 
 ## Starter pool
 
@@ -50,8 +50,7 @@ using GameEconomy;
 using UnityEngine;
 
 RunEconomyContext run = RunDirector.Instance.Economy;
-var settings = Resources.Load<ShopSettings>(ShopSettings.ResourcePath);
-IShopService shop = new ShopService(run, settings, drum);
+IShopService shop = RunDirector.Instance.Shop;
 
 // Store this service in the run coordinator, not inside a transient page.
 ShopVisit visit = shop.Open(completedWave: 1);

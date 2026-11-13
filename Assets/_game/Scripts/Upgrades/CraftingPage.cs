@@ -22,14 +22,14 @@ public sealed class CraftingPage : MonoBehaviour
     public bool IsModule { get; private set; }
     public event Action Changed;
     public event Action<int> Crafted;
+    public ICraftingService Service => _crafting;
     public bool CapturesSlots => SelectedShard.HasValue;
 
     public void Initialize(RunDirector run, UpgradeSelection selection)
     {
         _run = run;
         _selection = selection;
-        _crafting = new ShardCraftingService(run.Economy,
-            Resources.Load<AmmoDropTable>(AmmoDropTable.ResourcePath), run.Drum);
+        _crafting = run.Crafting;
         for (int kind = 0; kind < 3; kind++)
         {
             for (int grade = 1; grade <= 3; grade++)

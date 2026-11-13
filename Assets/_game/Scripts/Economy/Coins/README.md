@@ -1,8 +1,9 @@
 # Coins: task 3 integration
 
 `CoinCollectionService` implements the shared `ICoinCollectionService` contract.
-It is NOT registered in Game/RunDirector yet. Task 6 owns registration and the
-wave transition, including the final wave before victory.
+RunDirector registers one service before the first enemy spawns, using the
+CoinDrops reference in Economy/RunServices. It owns the wave transition and waits
+for CollectAll before rewards and before final victory. Runtime flow: ../README.md.
 
 ```csharp
 // Once per run, before the first enemy can die:

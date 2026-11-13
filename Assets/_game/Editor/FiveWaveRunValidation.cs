@@ -8,6 +8,7 @@ using UnityEngine;
 public static class FiveWaveRunValidation
 {
     private static readonly HashSet<string> VisitedGroups = new HashSet<string>();
+    private static readonly HashSet<int> CollectedWaves = new HashSet<int>();
     private static Enemy[] _previousGroup = new Enemy[0];
     private static string _currentGroup;
     private static int _rewards;
@@ -202,8 +203,18 @@ public static class FiveWaveRunValidation
                 run.Drum.Rebuild();
                 _stage = 3;
             }
+            if (run.Phase == RunPhase.CollectingLoot)
+            {
+                CollectedWaves.Add(run.Round);
+                Require(!RunUI.Instance.UpgradeScreen.IsOpen && !run.CombatActive,
+                    "Combat/reward UI remained active during collection");
+            }
             if (run.AwaitingReward)
             {
+                Require(CollectedWaves.Contains(run.Round) && !run.Coins.IsCollecting
+                    && run.Shards.PendingCount == 0
+                    && ((GameEconomy.CoinCollectionService)run.Coins).PendingCount == 0,
+                    "Free rewards opened before loot collection finished");
                 Require(run.Round >= 1 && run.Round < 5, "Reward outside a wave break");
                 Require(run.Offers.Length == 3, "Expected three reward offers");
                 bool expectedModule = _rewards % 2 == 1;
@@ -221,6 +232,9 @@ public static class FiveWaveRunValidation
                 Require(_rewards == 8, "Expected eight rewards between five waves");
                 Require(VisitedGroups.Count == 37, "Not all groups were played");
                 Require(_sawBoss, "Final boss did not appear");
+                Require(CollectedWaves.Count == 5 && !run.Coins.IsCollecting && run.Shards.PendingCount == 0,
+                    "Victory skipped final loot collection");
+                Require(run.Economy.Inventory.Coins > 0, "Guaranteed coin drops were not credited");
                 Debug.Log("FIVE_WAVE_RUN_VALIDATION_PASSED: 5 waves, 37 timed groups, 8 rewards, real piercing");
                 Finish(0);
                 return;
