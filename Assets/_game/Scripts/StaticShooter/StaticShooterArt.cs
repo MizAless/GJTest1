@@ -7,6 +7,7 @@ public sealed class StaticShooterArt : ScriptableObject
     public Sprite Ground;
     public Sprite SideRuins;
     public Sprite Foreground;
+    [Range(0.3f, 1.2f)] public float RightForegroundScale = 0.65f;
     public Sprite Hero;
     public Sprite Revolver;
     public Sprite Enemy;

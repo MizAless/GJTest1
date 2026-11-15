@@ -24,3 +24,4 @@ MonoBehaviour:
   HeroPrefab: {fileID: 7323754236778730655, guid: d7c2f741642e7c345bbbbe33e96e3f70, type: 3}
   RevolverPrefab: {fileID: 1757364049256983904, guid: 36b76fc56179f7e449d1f05a4a0e3e26, type: 3}
   ProjectilePrefab: {fileID: 8311769922777691993, guid: 14fcd761e3fe7294196c10230fd326a1, type: 3}
+  RightForegroundScale: 0.65

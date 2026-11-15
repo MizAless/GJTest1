@@ -68,3 +68,7 @@ saved in `.utmp/Artifacts/coins-idle.png` and `coins-collection.png`.
 Denomination affects visual diameter and shadow: value 1 = base, 2 = +15%,
 5 = about +35%. Growth is logarithmic and capped at +50% for large values.
 This does not change scatter, collisions, flight timing or credited value.
+
+CoinVisual uses sortingOrder = 80 - round(current world Z), matching the nearby
+western props and enemies. It updates during hover and collection flight, so a
+farther stone cannot draw above a nearer coin while nearer props still occlude it.

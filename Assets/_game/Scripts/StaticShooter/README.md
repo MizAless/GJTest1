@@ -88,3 +88,5 @@ gravity, plane contact, landed orientation/lifetime and muzzle emission. It save
 muzzle-flash.png, blood-airborne.png and blood-landed.png into .utmp/Artifacts in
 the validation project. StaticShooterValidation.RunSavedScene remains available
 for the existing cursor/projectile regression without rebuilding assets.
+
+Передний план Foreground.png делится на левую и правую части через UV-регионы Unity, без изменения PNG. StaticShooterArt.RightForegroundScale (0.65 по умолчанию) уменьшает правую бочку вместе с её забором/травой вокруг закреплённого основания. Левые ящики и камни сохраняют прежний масштаб. Правая мягкая тень уменьшается вместе с группой; временные спрайты освобождаются при выгрузке. Проверка CoinSortingValidation.Run рендерит монету перед/за декорацией, проверяет обновление в полёте и сохраняет кадры переднего плана до/после.

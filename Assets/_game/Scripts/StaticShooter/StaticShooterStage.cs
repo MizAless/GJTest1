@@ -14,6 +14,8 @@ public sealed class StaticShooterStage : MonoBehaviour
     public Transform CollectionTarget { get; private set; }
     private RevolverVisual _weapon;
     private Vector2 _look;
+    private Sprite _leftForeground;
+    private Sprite _rightForeground;
     public Transform GroundSurface { get; private set; }
     public bool AutoAim => _autoAim;
     public Sprite EnemySprite => _art.Enemy;
@@ -82,7 +84,7 @@ public sealed class StaticShooterStage : MonoBehaviour
             GroundSurface.position = ground.transform.position;
         }
         CreateSprite("Side ruins", _art.SideRuins, new Vector3(0, 12.1f, 23), new Vector2(43, 24.2f), -200);
-        CreateSprite("Near barrels and fence", _art.Foreground, new Vector3(0, 6.47f, 2), new Vector2(23, 12.94f), 190);
+        CreateForeground();
         if (_art.WesternSceneryPrefab != null)
         {
             Instantiate(_art.WesternSceneryPrefab, transform, false);
@@ -97,8 +99,30 @@ public sealed class StaticShooterStage : MonoBehaviour
         AddSceneryShadow(new Vector3(-10, 0, 16), new Vector2(9, 5));
         AddSceneryShadow(new Vector3(10, 0, 16), new Vector2(9, 5));
         AddSceneryShadow(new Vector3(-7, 0, 2), new Vector2(7, 4));
-        AddSceneryShadow(new Vector3(7, 0, 2), new Vector2(7, 4));
+        AddSceneryShadow(new Vector3(8.51f, 0, 2), new Vector2(7, 4) * _art.RightForegroundScale);
         AddSceneryShadow(new Vector3(-2, 0, -4), new Vector2(3, 2));
+    }
+
+    private void CreateForeground()
+    {
+        // The source artwork contains both sides in one texture. Split its UVs so
+        // the oversized right barrel can shrink without moving the left framing.
+        Sprite source = _art.Foreground;
+        Rect left = source.rect;
+        left.width *= 0.5f;
+        Rect right = left;
+        right.x += left.width;
+        _leftForeground = Sprite.Create(source.texture, left, Vector2.one * 0.5f,
+            source.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+        _rightForeground = Sprite.Create(source.texture, right, new Vector2(0.74f, 0),
+            source.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+        _leftForeground.name = "Foreground left framing";
+        _rightForeground.name = "Foreground right barrel and fence";
+        CreateSprite("Near crates and stones", _leftForeground, new Vector3(-5.75f, 6.47f, 2),
+            new Vector2(11.5f, 12.94f), 190);
+        // Anchor at the barrel's base, preserving its ground contact as size changes.
+        CreateSprite("Near barrel and fence", _rightForeground, new Vector3(8.51f, 0, 2),
+            new Vector2(11.5f, 12.94f) * _art.RightForegroundScale, 190);
     }
 
     private void AddSceneryShadow(Vector3 position, Vector2 size)
@@ -184,6 +208,14 @@ public sealed class StaticShooterStage : MonoBehaviour
     private void OnDestroy()
     {
         Cursor.visible = true;
+        if (_leftForeground != null)
+        {
+            Destroy(_leftForeground);
+        }
+        if (_rightForeground != null)
+        {
+            Destroy(_rightForeground);
+        }
         if (Instance == this)
         {
             Instance = null;
