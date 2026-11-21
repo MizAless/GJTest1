@@ -11,6 +11,7 @@ public class EnemySpawner : MonoBehaviour
     private const float RowSpacing = 0.8f;
     private const float ColumnAngle = 14f;
     private int _spawnedGroups;
+    private EnemySpawnTable _spawnTable;
     public bool IsSpawning { get; private set; }
     public IEnumerator SpawnPack(int[] health, List<Enemy> members = null)
     {
@@ -53,11 +54,15 @@ public class EnemySpawner : MonoBehaviour
                 position = new Vector3(-6.5f + lane * 6.5f + Random.Range(-0.4f, 0.4f),
                     0, 19 + index / 3 * 3.5f);
             }
-            Enemy enemy = Instantiate(_enemyPrefab, position, Quaternion.identity);
+            Enemy prefab = ResolveEnemyPrefab(index, health[index]);
+            Enemy enemy = Instantiate(prefab, position, Quaternion.identity);
             enemy.Configure(health[index]);
             if (StaticShooterStage.Instance != null)
             {
-                enemy.gameObject.AddComponent<ApproachingEnemyVisual>();
+                if (enemy.GetComponent<EnemyBehaviour>() == null)
+                {
+                    enemy.gameObject.AddComponent<ApproachingEnemyVisual>();
+                }
             }
             G.Enemies.Add(enemy);
             members?.Add(enemy);
@@ -67,6 +72,25 @@ public class EnemySpawner : MonoBehaviour
             }
         }
         IsSpawning = false;
+    }
+
+    private Enemy ResolveEnemyPrefab(int member, int health)
+    {
+        RunDirector run = RunDirector.Instance;
+        if (StaticShooterStage.Instance == null || run == null)
+        {
+            return _enemyPrefab;
+        }
+        if (_spawnTable == null)
+        {
+            _spawnTable = Resources.Load<EnemySpawnTable>(EnemySpawnTable.ResourcePath);
+        }
+        GameObject candidate = _spawnTable != null ? _spawnTable.Resolve(run.Round, run.Pack, member, health) : null;
+        if (candidate != null && candidate.TryGetComponent(out Enemy enemy))
+        {
+            return enemy;
+        }
+        return _enemyPrefab;
     }
     public void CallSpawn(int enemyCount)
     {
