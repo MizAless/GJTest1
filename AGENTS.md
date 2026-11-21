@@ -38,6 +38,8 @@
 - Пол сцены использует `WoodFloorJoints` для смещённых стыков досок.
 - `PixelUiTheme` автоматически назначает uGUI-текстам кириллический `Resources/Fonts/m6x11cyrillic.ttf` (Daniel Linssen / Natto Games, использование с атрибуцией). `WavyUpgradeText` двигает буквы по синусоиде на unscaledTime, сохраняя цвета и UV. Маркер `UpgradeTextMotionScope` подключает волну к панели; корни Reward screen и Bandolier upgrades распознаются автоматически. Код и инструкция — `Scripts/PixelUI/`; проверка — `PixelUiValidation.Run`. Полоски HP врагов закреплены слева, убывает правый край.
 
+Скорость Unity-снарядов: Shooter._shootForce — 150 ед./с, без скрытого множителя 3D. Bullet._ricochetSpeed — 50 ед./с, задаётся в Bullet.prefab; применяется сразу после каждого рикошета, пробитие сохраняет текущую скорость. Новые снаряды (включая разветвление) стартуют со скоростью Shooter. Проверка — ProjectileSpeedValidation.Run.
+
 ## Браузерная лаборатория
 
 - `BulletLab/index.html` открывается напрямую в браузере, сборка и сервер не нужны. `engine.js` содержит расчёты, `app.js` — интерфейс и анимацию; `node BulletLab/engine.test.js` проверяет игровые правила.

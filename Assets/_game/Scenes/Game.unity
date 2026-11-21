@@ -296,7 +296,7 @@ MonoBehaviour:
   _bulletContainer: {fileID: 106797643}
   _bulletPrefab: {fileID: 5057946662242734049, guid: d4e59e948acfeb94ca6157fc6ded4edc, type: 3}
   _shootVFX: {fileID: 8469913800003613832}
-  _shootForce: 30
+  _shootForce: 150
   _shotInterval: 0.15
 --- !u!212 &106797641
 SpriteRenderer:

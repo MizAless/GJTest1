@@ -6,6 +6,8 @@ using UnityEngine;
 public class Bullet : MonoBehaviour
 {
     [SerializeField] private List<ParticleSystem> _vfxs = new List<ParticleSystem>();
+    [SerializeField, Min(0), Tooltip("World units per second after each ricochet.")]
+    private float _ricochetSpeed = 50;
     private ShotContext _context;
     private CombatProfile _profile;
     private Rigidbody2D _body;
@@ -17,6 +19,8 @@ public class Bullet : MonoBehaviour
     private bool _threeDimensional;
     private Vector3 _velocity;
     private ProjectileVisual _visual;
+    private int _trajectoryVersion;
+    public float Speed => _velocity.magnitude;
 
     private void Awake()
     {
@@ -38,7 +42,7 @@ public class Bullet : MonoBehaviour
         _bounces = profile.Properties.Ricochet;
         _threeDimensional = StaticShooterStage.Instance != null;
         _expires = Time.time + (_threeDimensional ? 2.5f : 1.2f);
-        _velocity = direction.normalized * (_threeDimensional ? speed * 1.4f : speed);
+        _velocity = direction.normalized * speed;
         if (_threeDimensional)
         {
             _body.simulated = false;
@@ -75,7 +79,13 @@ public class Bullet : MonoBehaviour
 
     public void ChangeDirection(Vector3 direction)
     {
-        _velocity = direction.normalized * _velocity.magnitude;
+        SetVelocity(direction, Speed);
+    }
+
+    private void SetVelocity(Vector3 direction, float speed)
+    {
+        _velocity = direction.normalized * speed;
+        _trajectoryVersion++;
         if (!_threeDimensional)
         {
             _body.velocity = _velocity;
@@ -104,9 +114,10 @@ public class Bullet : MonoBehaviour
             if (enemy != null && !_visited.Contains(enemy.GetInstanceID()))
             {
                 transform.position = hit.point;
+                int trajectoryBeforeHit = _trajectoryVersion;
                 HandleHit(enemy, direction);
-                // Continue with a fresh sweep after a bounce; piercing may cross several targets this frame.
-                if (_destroying || Vector3.Dot(direction, _velocity.normalized) < 0.99f)
+                // Even a collinear bounce changes speed: discard the remaining sweep at the old velocity.
+                if (_destroying || _trajectoryVersion != trajectoryBeforeHit)
                 {
                     return;
                 }
@@ -160,7 +171,7 @@ public class Bullet : MonoBehaviour
             {
                 _bounces--;
                 GameAudio.Play(SoundCue.Ricochet, position);
-                ChangeDirection(next.AimPosition - transform.position);
+                SetVelocity(next.AimPosition - transform.position, _ricochetSpeed);
                 return;
             }
         }
