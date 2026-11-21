@@ -10,6 +10,8 @@
 
 ## Где что лежит
 
+- Костяной прыгун: `Scripts/Enemies/BoneLeaper/README.md`, `Prefabs/Enemies/BoneLeaper.prefab`, отдельный `BoneLeaperTelegraph.prefab` и `Resources/Enemies/BoneLeaperSettings.asset`. Генерация: сначала Reference.png, затем позы по нему; знаки рычания отдельным PNG. Общий `EnemyBehaviour` управляет только движением/атакой/точкой прицела, Enemy сохраняет HP/статусы/смерть. `EnemySpawnTable.asset` заменяет слабого в группах 2,4…; для параллельных врагов дописывать правила, не заменять таблицу. Проверка — BoneLeaperValidation.Run.
+
 - [ENEMY_ART_PIPELINE.md](ENEMY_ART_PIPELINE.md) — общий пайплайн спрайтов врагов: сначала один референс, затем позы по нему; знаки подготовки/рычания отдельными прозрачными ассетами. Каждый враг работает в собственных папках EnemyId и worktree, с сохранением масштаба, Pivot и .meta.
 
 - `Assets/_game/Scenes/Game.unity` — основная сцена. `Scripts/StaticShooter/` собирает перспективную сцену при запуске; `Art/StaticShooter/` — восемь сгенерированных PNG, материал пола и банк ссылок, промпты в README. Автонаведение по умолчанию, F переключает ручное прицеливание; мышь слегка смещает камеру и даёт настоящий параллакс. Враги используют дочерние BoxCollider (3D), пули — swept sphere casts; 2D-компоненты отключаются в этом режиме. Мягкие процедурные тени лежат на XZ. Сборка — StaticShooterAuthoring.Build, проверка — StaticShooterValidation.Run.

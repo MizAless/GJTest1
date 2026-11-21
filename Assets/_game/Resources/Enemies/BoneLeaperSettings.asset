@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6dff3f36745a48668e8f2491c325c665, type: 3}
+  m_Name: BoneLeaperSettings
+  m_EditorClassIdentifier:
+  RunSpeed: 8.5
+  TravelFraction: 0.6666667
+  PrepareSeconds: 1.3
+  FallSeconds: 0.12
+  DownSeconds: 1
+  RiseSeconds: 0.35
+  LeapSeconds: 0.45
+  LeapHeight: 1.8
+  LandingRecovery: 0.3
+  LeapDamage: 20
+  MeleeDamage: 10
+  MeleeCooldown: 1.1
+  MeleeWindup: 0.25
+  ContactDistance: 0.8
+  ApproachStopDistance: 0.65
+  RunFramesPerSecond: 10
+  Idle: {fileID: -8542243819703617236, guid: c4bddda7f24ac42418749a75d21e23cc, type: 3}
+  RunA: {fileID: -1821901497363150241, guid: 8d0009133c0b0eb4c8150756fc5dca6c, type: 3}
+  RunB: {fileID: 6337296105297539874, guid: ea413dbafaf4caa4f9f1b78bcfbba918, type: 3}
+  Prepare: {fileID: -1947652519736873717, guid: b9e3e39d61b977b49abadfeabc285e6c, type: 3}
+  Fallen: {fileID: -740270481242671255, guid: 02dd1e41b4ce5324d8a4d093a582b785, type: 3}
+  Rising: {fileID: 3353466619021299557, guid: e8163cee2f8659444a6cde58ab0ec230, type: 3}
+  Jump: {fileID: 5347153333796165753, guid: 6d8e08150523a4f4fa9ce214690e4225, type: 3}
+  Land: {fileID: 7271824104874224270, guid: 9324022e43edeb241962bd42c76d486c, type: 3}
+  Attack: {fileID: -2130292641307725112, guid: 93b95823da13f1d41836822debc69f55, type: 3}

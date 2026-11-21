@@ -16,9 +16,30 @@ public class Enemy : MonoBehaviour
     public float Health { get; private set; }
     public float MaxHealth => _maxHealth;
     public bool HasTakenDamage { get; private set; }
-    public Vector3 AimPosition => StaticShooterStage.Instance == null
-        ? transform.position
-        : transform.position + Vector3.up * (1.4f * transform.localScale.y);
+    public Vector3 AimPosition
+    {
+        get
+        {
+            if (_behaviour != null)
+            {
+                return _behaviour.AimPosition;
+            }
+            if (StaticShooterStage.Instance == null)
+            {
+                return transform.position;
+            }
+            return transform.position + Vector3.up * (1.4f * transform.localScale.y);
+        }
+    }
+    public float MovementSpeedMultiplier
+    {
+        get
+        {
+            float coldMultiplier = Mathf.Max(0.25f, 1 - Cold * 0.15f);
+            float sizeMultiplier = _maxHealth >= 80 ? 0.65f : 1;
+            return coldMultiplier * sizeMultiplier;
+        }
+    }
     public bool IsAlive => !_dead && Health > 0;
     public int Cold { get; private set; }
     public int Punctures { get; private set; }
@@ -38,6 +59,7 @@ public class Enemy : MonoBehaviour
     private int _receivedHits;
     private DamageSource _lastDamageSource;
     private RunEconomyContext _economy;
+    private EnemyBehaviour _behaviour;
     public int SpawnWave { get; private set; }
     public int SpawnGroup { get; private set; }
     public const float NaturalOverloadThreshold = 5f;
@@ -75,6 +97,11 @@ public class Enemy : MonoBehaviour
         _sprite = GetComponent<SpriteRenderer>();
         Health = _maxHealth;
         BindEconomy();
+        _behaviour = GetComponent<EnemyBehaviour>();
+        if (_behaviour != null)
+        {
+            _behaviour.Initialize(this, _player);
+        }
     }
     private void BindEconomy()
     {
@@ -91,6 +118,10 @@ public class Enemy : MonoBehaviour
         _maxHealth = Health = health;
         HasTakenDamage = false;
         Kind = health >= 200 ? "Босс" : health >= 80 ? "Большой" : health >= 50 ? "Средний" : "Хилый";
+        if (_behaviour != null)
+        {
+            Kind = _behaviour.DisplayName;
+        }
         float size = health >= 200 ? 2.6f : health >= 80 ? 1.8f : health >= 50 ? 1.15f : 1f;
         transform.localScale *= size;
         _baseColor = health >= 200 ? new Color(1,.48f,.42f) : health >= 80 ? new Color(1,.77f,.57f) : Color.white;
@@ -109,8 +140,13 @@ public class Enemy : MonoBehaviour
         _sprite.color = Time.time < _flashUntil ? new Color(2,2,2,1) : Frozen ? Color.cyan : _baseColor;
         UpdateHealthBar();
         if (RunDirector.Instance == null || !RunDirector.Instance.CombatActive || _player == null) return;
+        if (_behaviour != null)
+        {
+            _behaviour.TickBehaviour(Time.deltaTime);
+            return;
+        }
         TryContactAttack();
-        float speed = Frozen ? 0 : _speed * Mathf.Max(.25f,1-Cold*.15f) * (_maxHealth >= 80 ? .65f : 1);
+        float speed = Frozen ? 0 : _speed * MovementSpeedMultiplier;
         if (StaticShooterStage.Instance != null)
         {
             _knockback.y = 0;
@@ -409,11 +445,22 @@ public class Enemy : MonoBehaviour
             PhysicalBlood blood = hit.GetComponent<PhysicalBlood>();
             Destroy(hit.gameObject, blood != null ? blood.CleanupDelay : 1);
         }
-        if (Health <= 0) Die();
+        if (Health <= 0)
+        {
+            Die();
+        }
+        else if (source.Kind == DamageKind.Projectile && _behaviour != null)
+        {
+            _behaviour.OnProjectileHit();
+        }
     }
     void Die()
     {
         if (_dead) return; _dead = true;
+        if (_behaviour != null)
+        {
+            _behaviour.OnEnemyDied();
+        }
         if (_economy != null)
         {
             EnemyKind kind = EnemyKind.Weak;
