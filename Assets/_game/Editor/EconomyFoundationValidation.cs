@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using GameEconomy;
 using UnityEditor;
@@ -71,7 +71,7 @@ public static class EconomyFoundationValidation
                 EditorApplication.isPaused = false;
             }
             RunDirector run = RunDirector.Instance;
-            if (_done || !Application.isPlaying || run == null || !run.CombatActive || G.Enemies.Count < 3)
+            if (_done || !Application.isPlaying || run == null || !run.CombatActive || G.Enemies.Count < 2)
             {
                 return;
             }

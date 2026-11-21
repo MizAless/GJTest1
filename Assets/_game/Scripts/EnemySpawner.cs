@@ -10,10 +10,15 @@ public class EnemySpawner : MonoBehaviour
     [SerializeField] private Transform _spawnPoint;
     private const float RowSpacing = 0.8f;
     private const float ColumnAngle = 14f;
+    private const int OrdinaryHealth = 30;
+    private const int LaneCount = 3;
+    private const int OrdinarySpawnNumerator = 2;
+    private const int OrdinarySpawnDenominator = 3;
+    private int _ordinaryRoundingCarry = 1;
     private int _spawnedGroups;
     private EnemySpawnTable _spawnTable;
     public bool IsSpawning { get; private set; }
-    public IEnumerator SpawnPack(int[] health, List<Enemy> members = null)
+    public IEnumerator SpawnPack(int[] health, List<Enemy> members = null, bool reduceOrdinary = false)
     {
         if (IsSpawning)
         {
@@ -36,12 +41,15 @@ public class EnemySpawner : MonoBehaviour
         {
             columns = 2;
         }
+        int laneRotation = _spawnedGroups % LaneCount;
         _spawnedGroups++;
+        int[] selected = SelectMembers(health, reduceOrdinary, out Enemy[] prefabs);
         float baseAngle = Random.value * 360f;
         int rows = Mathf.CeilToInt((float)health.Length / columns);
         float frontRadius = Mathf.Max(3f, _spawnRadius - (rows - 1) * RowSpacing);
-        for (int index = 0; index < health.Length; index++)
+        for (int member = 0; member < selected.Length; member++)
         {
+            int index = selected[member];
             int column = index % columns;
             int row = index / columns;
             float angle = (baseAngle + (column - (columns - 1) * 0.5f) * ColumnAngle) * Mathf.Deg2Rad;
@@ -50,12 +58,11 @@ public class EnemySpawner : MonoBehaviour
             if (StaticShooterStage.Instance != null)
             {
                 // Three advancing files, with depth-separated rows for piercing shots.
-                int lane = index % 3;
+                int lane = (index + laneRotation) % LaneCount;
                 position = new Vector3(-6.5f + lane * 6.5f + Random.Range(-0.4f, 0.4f),
-                    0, 19 + index / 3 * 3.5f);
+                    0, 19 + index / LaneCount * 3.5f);
             }
-            Enemy prefab = ResolveEnemyPrefab(index, health[index]);
-            Enemy enemy = Instantiate(prefab, position, Quaternion.identity);
+            Enemy enemy = Instantiate(prefabs[index], position, Quaternion.identity);
             enemy.Configure(health[index]);
             if (StaticShooterStage.Instance != null)
             {
@@ -66,12 +73,36 @@ public class EnemySpawner : MonoBehaviour
             }
             G.Enemies.Add(enemy);
             members?.Add(enemy);
-            if (index < health.Length - 1)
+            if (member < selected.Length - 1)
             {
                 yield return new WaitForSeconds(Mathf.Min(_spawnTime, 0.2f));
             }
         }
         IsSpawning = false;
+    }
+
+    private int[] SelectMembers(int[] health, bool reduceOrdinary, out Enemy[] prefabs)
+    {
+        prefabs = new Enemy[health.Length];
+        List<int> selected = new List<int>(health.Length);
+        for (int index = 0; index < health.Length; index++)
+        {
+            Enemy prefab = ResolveEnemyPrefab(index, health[index]);
+            prefabs[index] = prefab;
+
+            // Resolve special enemies using the original group slots before thinning.
+            if (reduceOrdinary && health[index] == OrdinaryHealth && prefab == _enemyPrefab)
+            {
+                _ordinaryRoundingCarry += OrdinarySpawnNumerator;
+                if (_ordinaryRoundingCarry < OrdinarySpawnDenominator)
+                {
+                    continue;
+                }
+                _ordinaryRoundingCarry -= OrdinarySpawnDenominator;
+            }
+            selected.Add(index);
+        }
+        return selected.ToArray();
     }
 
     private Enemy ResolveEnemyPrefab(int member, int health)

@@ -179,7 +179,7 @@ public class RunDirector : MonoBehaviour
             _ui.Note($"Волна {Round} · группа {Pack} / {PackCount}");
             float nextGroupTime = Time.time + GameScript.GroupCooldown(wave, group);
             var members = new List<Enemy>();
-            yield return _spawner.SpawnPack(groups[group], members);
+            yield return _spawner.SpawnPack(groups[group], members, reduceOrdinary: true);
             if (group < groups.Length - 1)
             {
                 yield return WaitForNextGroup(members, nextGroupTime);

@@ -75,7 +75,7 @@ public static class FiveWaveRunValidation
                 totalEnemies += health.Length;
             }
         }
-        Require(totalEnemies == 219, "Expected 219 enemies in the full run");
+        Require(totalEnemies == 219, "Expected 219 slots in the untrimmed wave layout");
 
         HashSet<int> moduleSlots = new HashSet<int>();
         UnityEngine.Random.State randomState = UnityEngine.Random.state;
@@ -94,7 +94,7 @@ public static class FiveWaveRunValidation
         Enemy prefab = AssetDatabase.LoadAssetAtPath<Enemy>("Assets/_game/Prefabs/Enemy.prefab");
         float speed = new SerializedObject(prefab).FindProperty("_speed").floatValue;
         Require(Mathf.Approximately(speed, 4.8f), "Expected enemy movement at triple prototype speed");
-        Debug.Log("FIVE_WAVE_RULES_PASSED: 37 groups, 219 enemies, common starter loadouts");
+        Debug.Log("FIVE_WAVE_RULES_PASSED: 37 groups, 219 untrimmed slots, common starter loadouts");
     }
 
     private static void ValidateStarter(BulletContainer drum)
@@ -158,7 +158,7 @@ public static class FiveWaveRunValidation
             }
             if (_stage == 1)
             {
-                if (G.Enemies.Count < 3 || G.EnemySpawner.IsSpawning)
+                if (G.Enemies.Count < 2 || G.EnemySpawner.IsSpawning)
                 {
                     return;
                 }
@@ -167,14 +167,13 @@ public static class FiveWaveRunValidation
                     run.Drum.Cartridges[slot] = AmmoItem.Ordinary();
                     run.Drum.Sockets[slot] = null;
                 }
-                // The 3D introduction spawns three columns, so explicitly arrange the
+                // The opening formation varies by group, so explicitly arrange the
                 // controlled piercing fixture rather than relying on the old 2D spawn pattern.
                 if (StaticShooterStage.Instance != null)
                 {
-                    Enemy[] targets = G.Enemies.Take(3).ToArray();
+                    Enemy[] targets = G.Enemies.Take(2).ToArray();
                     targets[0].transform.position = new Vector3(0, 0, 8);
                     targets[1].transform.position = new Vector3(0, 0, 10);
-                    targets[2].transform.position = new Vector3(12, 0, 20);
                     Physics.SyncTransforms();
                 }
                 run.Drum.Cartridges[0].Properties.Pierce = 1;

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 public sealed class SpittingBat : EnemyBehaviour
 {
@@ -22,7 +22,10 @@ public sealed class SpittingBat : EnemyBehaviour
     private FlightState _state;
     private float _flightTime;
     private float _stateTime;
-    private float _lateralOffset;
+    private float _swayPhase;
+    private float _bobPhase;
+    private float _swayWidth;
+    private float _swayPeriod;
     private bool _releasedSlime;
     private Vector3 _slimePosition;
 
@@ -35,7 +38,11 @@ public sealed class SpittingBat : EnemyBehaviour
         _target = target;
         _playerHealth = target != null ? target.GetComponent<PlayerHealth>() : null;
         _flightCenter = transform.position;
-        _body.localPosition = Vector3.up * _settings.FlightHeight;
+        _swayPhase = Random.Range(0f, 2f * Mathf.PI);
+        _bobPhase = Random.Range(0f, 2f * Mathf.PI);
+        _swayWidth = _settings.SwayWidth * Random.Range(0.8f, 1.15f);
+        _swayPeriod = _settings.SwayPeriod * Random.Range(0.85f, 1.1f);
+        UpdateFlightHeight();
         _tint = GetComponent<SpriteRenderer>();
         _tint.enabled = false;
         GetComponent<Rigidbody2D>().simulated = false;
@@ -103,18 +110,25 @@ public sealed class SpittingBat : EnemyBehaviour
         Vector3 destination = _target.position;
         destination.y = _flightCenter.y;
         _flightCenter = Vector3.MoveTowards(_flightCenter, destination, _settings.ApproachSpeed * movementTime);
-        _lateralOffset = Sine(_flightTime, _settings.SwayPeriod) * _settings.SwayWidth;
-        transform.position = _flightCenter + Vector3.right * _lateralOffset;
-        _body.localPosition = Vector3.up * (_settings.FlightHeight + Sine(_flightTime, _settings.BobPeriod) * _settings.BobHeight);
+        float ramp = Mathf.SmoothStep(0f, 1f, _flightTime / (_swayPeriod * 0.2f));
+        float lateralOffset = Sine(_flightTime, _swayPeriod, _swayPhase) * _swayWidth * ramp;
+        transform.position = _flightCenter + Vector3.right * lateralOffset;
+        UpdateFlightHeight();
         if (InAttackRange())
         {
             SetState(FlightState.Windup);
         }
     }
 
-    private static float Sine(float time, float period)
+    private void UpdateFlightHeight()
     {
-        return Mathf.Sin(time * 2f * Mathf.PI / period);
+        float bobOffset = Sine(_flightTime, _settings.BobPeriod, _bobPhase) * _settings.BobHeight;
+        _body.localPosition = Vector3.up * (_settings.FlightHeight + bobOffset);
+    }
+
+    private static float Sine(float time, float period, float phase)
+    {
+        return Mathf.Sin(time * 2f * Mathf.PI / period + phase);
     }
 
     private void ReleaseSlime()

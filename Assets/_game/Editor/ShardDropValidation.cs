@@ -103,7 +103,7 @@ public static class ShardDropValidation
             {
                 live.transform.position = new Vector3(0, 0, 1000);
             }
-            if (_phase == 0 && G.Enemies.Count == 3 && !G.EnemySpawner.IsSpawning)
+            if (_phase == 0 && G.Enemies.Count == 2 && !G.EnemySpawner.IsSpawning)
             {
                 // Scene loading can unload an unsaved edit-mode fixture. Create the runtime copy now.
                 _settings = Object.Instantiate(Resources.Load<ShardDropSettings>(ShardDropSettings.ResourcePath));

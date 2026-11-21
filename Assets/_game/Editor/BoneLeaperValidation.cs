@@ -68,7 +68,7 @@ public static class BoneLeaperValidation
             {
                 return;
             }
-            if (_phase == 0 && run.Pack == 1 && G.Enemies.Count == 3 && !G.EnemySpawner.IsSpawning)
+            if (_phase == 0 && run.Pack == 1 && G.Enemies.Count == 2 && !G.EnemySpawner.IsSpawning)
             {
                 foreach (Enemy enemy in G.Enemies.ToArray())
                 {

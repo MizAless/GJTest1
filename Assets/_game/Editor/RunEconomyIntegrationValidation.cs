@@ -28,6 +28,11 @@ public static class RunEconomyIntegrationValidation
     private static int _expectedCoins;
     private static int _spentCoins;
     private static int _waveCoins;
+    private static int _ordinaryEnemies;
+    private static int _leapers;
+    private static int _bats;
+    private static readonly HashSet<int> LeaperLanes = new HashSet<int>();
+    private static readonly HashSet<int> BatLanes = new HashSet<int>();
     private static int _collectionShots;
     private static int _collectionUsed;
     private static float _waitUntil;
@@ -202,6 +207,7 @@ public static class RunEconomyIntegrationValidation
         if (_run.CombatActive)
         {
             Time.timeScale = 8;
+            CountEnemySpawns();
             KillAll();
         }
         if (_run.Phase == RunPhase.CollectingLoot)
@@ -227,8 +233,11 @@ public static class RunEconomyIntegrationValidation
         if (_run.Victory)
         {
             AssertBalances();
-            Require(Deaths.Count == 219 && Visits.Count == 4 && _run.Round == 5,
+            Require(Deaths.Count == 183 && Visits.Count == 4 && _run.Round == 5,
                 "Full run lost enemies or intermissions.");
+            Require(_ordinaryEnemies == 72 && _leapers == 16 && _bats == 17 && _expectedCoins == 363,
+                "Expected exactly two thirds of ordinary enemies, all special enemies and correct coin total.");
+            Require(LeaperLanes.Count == 3 && BatLanes.Count == 3, "Special enemies did not use all three lanes.");
             Require(SpawnedShards.Values.Sum() > 0 && _capturedCollection, "No possible shard drop or coin collection.");
             Require(!_run.ContinueAfterRewards() && !_screen.IsOpen && Time.timeScale == 0,
                 "Final wave offered a nonexistent next stage.");
@@ -240,6 +249,33 @@ public static class RunEconomyIntegrationValidation
             PrepareRestart(_run);
             _scenario = 1;
             RunDirector.RestartCurrentScene();
+        }
+    }
+
+    private static void CountEnemySpawns()
+    {
+        foreach (Enemy enemy in G.Enemies)
+        {
+            if (enemy == null || !enemy.IsAlive)
+            {
+                continue;
+            }
+
+            int lane = Mathf.RoundToInt(enemy.transform.position.x / 6.5f);
+            if (enemy.TryGetComponent(out BoneLeaper leaper))
+            {
+                _leapers++;
+                LeaperLanes.Add(lane);
+            }
+            else if (enemy.TryGetComponent(out SpittingBat bat))
+            {
+                _bats++;
+                BatLanes.Add(lane);
+            }
+            else if (Mathf.Approximately(enemy.MaxHealth, 30))
+            {
+                _ordinaryEnemies++;
+            }
         }
     }
 

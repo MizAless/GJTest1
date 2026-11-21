@@ -59,7 +59,7 @@ public static class EnemyPressureValidation
             {
                 return;
             }
-            if (_phase == 0 && G.Enemies.Count == 3 && !G.EnemySpawner.IsSpawning)
+            if (_phase == 0 && G.Enemies.Count == 2 && !G.EnemySpawner.IsSpawning)
             {
                 _target = G.Enemies[0];
                 _position = _target.transform.position;
@@ -92,14 +92,14 @@ public static class EnemyPressureValidation
                 {
                     float delay = Time.time - _time;
                     Require(Mathf.Abs(delay - GameScript.GroupCooldown(1, 1)) < 0.3f, "Survivors blocked timed spawn");
-                    Require(G.Enemies.Count >= 4 && !run.AwaitingReward, "Expected overlapping groups");
+                    Require(G.Enemies.Count >= 3 && !run.AwaitingReward, "Expected overlapping groups");
                     _phase = 4;
                 }
             }
             else if (_phase == 4 && !G.EnemySpawner.IsSpawning)
             {
-                Require(G.Enemies.Count == 6, "Expected two full overlapping groups");
-                foreach (Enemy enemy in G.Enemies.Skip(3).ToArray())
+                Require(G.Enemies.Count == 4, "Expected two full overlapping groups");
+                foreach (Enemy enemy in G.Enemies.Skip(2).ToArray())
                 {
                     enemy.TakeDamage(10000, Color.white, Vector3.zero);
                 }

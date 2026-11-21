@@ -53,12 +53,23 @@ public static class ProjectileSpeedValidation
             }
             if (_phase == 0)
             {
-                if (G.Enemies.Count != 3 || G.EnemySpawner.IsSpawning
+                if (G.Enemies.Count != 2 || G.EnemySpawner.IsSpawning
                     || G.Enemies.Any(enemy => enemy.GetComponentInChildren<BoxCollider>() == null))
                 {
                     return;
                 }
                 run.StopAllCoroutines();
+                // The opening now has two enemies; add a third only to this ricochet fixture.
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_game/Prefabs/Enemy.prefab");
+                GameObject fixture = Object.Instantiate(prefab, new Vector3(0, 0, 16), Quaternion.identity);
+                Enemy thirdTarget = fixture.GetComponent<Enemy>();
+                thirdTarget.Configure(30);
+                thirdTarget.GetComponent<Rigidbody2D>().simulated = false;
+                GameObject hitboxRoot = new GameObject("Fixture 3D hitbox");
+                hitboxRoot.transform.SetParent(thirdTarget.transform, false);
+                BoxCollider fixtureHitbox = hitboxRoot.AddComponent<BoxCollider>();
+                fixtureHitbox.isTrigger = true;
+                G.Enemies.Add(thirdTarget);
                 _targets = G.Enemies.ToArray();
                 for (int index = 0; index < _targets.Length; index++)
                 {

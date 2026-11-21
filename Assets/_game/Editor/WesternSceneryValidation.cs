@@ -18,7 +18,7 @@ public static class WesternSceneryValidation
     private static void Inspect()
     {
         if (_checked || !Application.isPlaying || StaticShooterStage.Instance == null
-            || G.Enemies.Count < 3)
+            || G.Enemies.Count < 2)
         {
             return;
         }

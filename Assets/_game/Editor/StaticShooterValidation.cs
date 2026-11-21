@@ -51,7 +51,7 @@ public static class StaticShooterValidation
                 EditorApplication.isPaused = false;
             }
             if (!_ready || !Application.isPlaying || StaticShooterStage.Instance == null
-                || G.Enemies.Count < 3)
+                || G.Enemies.Count < 2)
             {
                 return;
             }

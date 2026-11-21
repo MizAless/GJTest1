@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -16,7 +16,8 @@ public static class SpittingBatValidation
     private static PlayerHealth _hero;
     private static Vector3 _start;
     private static float _previousOffset;
-    private static bool _swayTurned;
+    private static bool _movedLeft;
+    private static bool _movedRight;
     private static float _time;
     private static int _phase;
     private static double _deadline;
@@ -133,7 +134,8 @@ public static class SpittingBatValidation
     private static void CheckApproachAndShoot(RunDirector run)
     {
         float offset = _bat.transform.position.x - _start.x;
-        _swayTurned |= _previousOffset > 0.6f && offset < _previousOffset;
+        _movedLeft |= offset < _previousOffset - 0.005f;
+        _movedRight |= offset > _previousOffset + 0.005f;
         _previousOffset = offset;
         if (_body.sprite != _settings.Windup)
         {
@@ -142,7 +144,7 @@ public static class SpittingBatValidation
 
         Vector3 goal = run.Shooter.transform.position + Vector3.up;
         float distance = Vector3.Distance(_bat.AimPosition, goal);
-        Require(_swayTurned && _bat.AimPosition.y > 1.5f && Mathf.Approximately(_bat.transform.position.y, 0),
+        Require(_movedLeft && _movedRight && _bat.AimPosition.y > 1.5f && Mathf.Approximately(_bat.transform.position.y, 0),
             "Expected a turning zigzag with elevated body and ground root");
         Require(distance <= _settings.AttackRange && distance > _settings.AttackRange - 1,
             "Incorrect windup distance");

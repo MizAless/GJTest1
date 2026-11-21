@@ -16,7 +16,7 @@ public static class CombatPresentationValidation
 
     private static void Check()
     {
-        if (!Application.isPlaying || StaticShooterStage.Instance == null || G.Enemies.Count < 3 || _checked)
+        if (!Application.isPlaying || StaticShooterStage.Instance == null || G.Enemies.Count < 2 || _checked)
         {
             return;
         }
