@@ -19,3 +19,9 @@ MonoBehaviour:
     GroupInterval: 2
     MemberIndex: 2
     Health: 30
+  - Prefab: {fileID: 1688704398749063319, guid: 3199c7e2e634c7f4c82c97cd236ec7ec, type: 3}
+    FirstWave: 2
+    FirstGroup: 1
+    GroupInterval: 2
+    MemberIndex: 2
+    Health: 30

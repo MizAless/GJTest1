@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c7b1907896497c46b422be01dbabdb8, type: 3}
+  m_Name: SpittingBatSettings
+  m_EditorClassIdentifier:
+  ApproachSpeed: 9
+  AttackRange: 10
+  SwayWidth: 2.2
+  SwayPeriod: 1.8
+  FlightHeight: 2.25
+  BobHeight: 0.3
+  BobPeriod: 1.35
+  FlapFramesPerSecond: 10
+  WindupSeconds: 0.45
+  RecoverySeconds: 1.1
+  SlimeSpeed: 12
+  SlimeDamage: 10
+  Reference: {fileID: 21300000, guid: f281b26f2cf349fab5ae037a4370283b, type: 3}
+  FlapUp: {fileID: 21300000, guid: 978a581d8c91474ebefb7e14b9351868, type: 3}
+  FlapDown: {fileID: 21300000, guid: b09fd4774ff444ada78f9fe02f69e94b, type: 3}
+  Windup: {fileID: 21300000, guid: 5243679d11d446ef87f93e956bb72622, type: 3}
+  Spit: {fileID: 21300000, guid: 5e4c84f26a7d4329a3987a153df6826b, type: 3}
+  Slime: {fileID: 21300000, guid: 04b603210acd489f9c7198ab659ba48f, type: 3}

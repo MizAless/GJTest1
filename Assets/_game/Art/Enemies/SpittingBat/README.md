@@ -20,3 +20,21 @@ Reference: One canonical full-body flying bat enemy sprite for a stylized dark w
 - Slime (no reference): One compact acid olive-green slime glob projectile with ochre-green core and dark stepped pixel outline, readable at a distance. No trail or shadow. Crisp chunky western video game pixel art, centered transparent sprite. PPU 1800.
 
 - Slime update (built-in imagegen, input: original Slime.png): Edit the referenced pixel art slime projectile to look directly head-on, flying straight into the camera, strict axial view. Replace its horizontal teardrop with a compact nearly circular irregular stepped silhouette, width to height close to 1:1, no tails, spikes, or streaks. Centered olive-green jelly with chartreuse edge glints and diffuse golden-green core. Preserve chunky hard pixel clusters, lighting, canvas size and alpha transparency. Main opaque silhouette around 450 pixels diameter on a 1536x1024 canvas. No floor, background or text.
+
+## Подключение в Unity
+
+SpittingBat реализует EnemyBehaviour. Enemy по-прежнему отвечает за здоровье,
+состояния, попадания и добычу. Корень остаётся на XZ, а тело, хитбокс и прицел
+поднимаются на высоту полёта. Тень остаётся под корнем. Темп, дистанция, высота,
+параметры зигзага, замах и урон вынесены в Resources/Enemies/SpittingBatSettings.asset.
+
+На дистанции атаки мышь замирает и показывает Windup. Прямое попадание
+сбрасывает замах и запускает паузу перед следующей попыткой. Слизь летит к
+неподвижному герою, наносит урон при долёте и исчезает, если мышь погибает.
+Заморозка останавливает саму мышь, выпущенная слизь продолжает полёт.
+
+EnemySpawnTable заменяет третьего участника нечётных групп со второй волны,
+только если у него 30 HP. Костяной прыгун остаётся в чётных группах.
+
+Tools → Prototype → Enemies → Build spitting bat assets создаёт недостающие
+ассеты и регистрирует правило спавна. Существующие настройки и префаб сохраняются.
