@@ -32,8 +32,33 @@ namespace GameEconomy
         private bool _restoreShooter;
         private RevolverVisual _weapon;
         private bool _fireOnLateUpdate;
+        private bool _waitingForMerges;
+        private CoinMergeSystem _merges;
+        public bool IsMerging => _merges != null && _merges.IsMerging;
         public bool IsCollecting { get; private set; }
-        public int PendingCount => _pending.Count + _flights.Count;
+        public int PendingCount => _pending.Count + _flights.Count + (_merges != null ? _merges.PendingCount : 0);
+        public long PendingValue
+        {
+            get
+            {
+                long value = _merges != null ? _merges.PendingValue : 0;
+                foreach (CoinVisual coin in _pending)
+                {
+                    if (coin != null)
+                    {
+                        value += coin.Value;
+                    }
+                }
+                foreach (Flight flight in _flights)
+                {
+                    if (flight.Coin != null)
+                    {
+                        value += flight.Coin.Value;
+                    }
+                }
+                return value;
+            }
+        }
         public event Action<CoinVisual> CoinStruck;
 
         public void Initialize(RunEconomyContext run, CoinDropSettings settings = null)
@@ -48,6 +73,7 @@ namespace GameEconomy
             {
                 throw new InvalidOperationException("Missing CoinDropSettings resource.");
             }
+            _merges = new CoinMergeSystem(_pending, _settings, CreateCoin);
             _run = run;
             _run.EnemyDied += OnEnemyDied;
             _run.Ended += Unbind;
@@ -69,11 +95,20 @@ namespace GameEconomy
                 float radius = _settings.ScatterRadius * Mathf.Sqrt((index + 0.5f) / count);
                 Vector3 ground = death.Position + new Vector3(Mathf.Cos(angle) * radius, 0, Mathf.Sin(angle) * radius);
                 ground.y = floor;
-                CoinVisual coin = new GameObject("Pending coin", typeof(CoinVisual)).GetComponent<CoinVisual>();
-                coin.transform.SetParent(transform, false);
-                coin.Initialize(value, ground, _settings, angle);
-                _pending.Add(coin);
+                foreach (int denomination in CoinDenominations.Split(value))
+                {
+                    _pending.Add(CreateCoin(denomination, ground));
+                }
             }
+        }
+
+        private CoinVisual CreateCoin(int value, Vector3 ground)
+        {
+            CoinVisual coin = new GameObject("Coin " + value, typeof(CoinVisual)).GetComponent<CoinVisual>();
+            coin.transform.SetParent(transform, false);
+            float phase = ground.x * 1.7f + ground.z * 0.83f + value * 0.13f;
+            coin.Initialize(value, ground, _settings, phase);
+            return coin;
         }
 
         public IEnumerator CollectAll(CoinCollectionRequest request)
@@ -91,7 +126,7 @@ namespace GameEconomy
                 }
                 yield break;
             }
-            if (_pending.Count == 0)
+            if (PendingCount == 0)
             {
                 yield break;
             }
@@ -103,7 +138,7 @@ namespace GameEconomy
             IsCollecting = true;
             _generation++;
             int generation = _generation;
-            _hopTime = Mathf.Min(Mathf.Max(0.01f, _settings.MaximumHopTime), Mathf.Max(0.05f, _settings.ChainBudget) / _pending.Count);
+            _waitingForMerges = true;
             _shooter = FindObjectOfType<Shooter>();
             _restoreShooter = _shooter != null && _shooter.enabled;
             if (_shooter != null)
@@ -111,10 +146,6 @@ namespace GameEconomy
                 _shooter.enabled = false;
             }
             _weapon = request.Muzzle.GetComponentInParent<RevolverVisual>();
-            _segmentOrigin = request.Muzzle.position;
-            _next = FindFarthest(_segmentOrigin);
-            _fireOnLateUpdate = true;
-            CreateProjectile();
             while (IsCollecting && generation == _generation)
             {
                 yield return null;
@@ -150,12 +181,37 @@ namespace GameEconomy
         {
             if (!IsCollecting)
             {
+                _merges?.Advance(Time.deltaTime);
                 return;
             }
             if (_run == null || !_run.IsActive || _request.Muzzle == null || _request.CollectionTarget == null)
             {
                 Cancel();
                 return;
+            }
+            if (Time.deltaTime <= 0)
+            {
+                return;
+            }
+            if (_waitingForMerges)
+            {
+                _merges.Advance(Time.deltaTime);
+                if (_merges.IsMerging)
+                {
+                    return;
+                }
+                if (_pending.Count == 0)
+                {
+                    Finish();
+                    return;
+                }
+                _waitingForMerges = false;
+                _hopTime = Mathf.Min(Mathf.Max(0.01f, _settings.MaximumHopTime),
+                    Mathf.Max(0.05f, _settings.ChainBudget) / _pending.Count);
+                _segmentOrigin = _request.Muzzle.position;
+                _next = FindFarthest(_segmentOrigin);
+                _fireOnLateUpdate = true;
+                CreateProjectile();
             }
             if (_fireOnLateUpdate)
             {
@@ -194,6 +250,7 @@ namespace GameEconomy
                 CoinVisual struck = _next;
                 _pending.Remove(struck);
                 struck.InFlight = true;
+                struck.SpinMultiplier = _settings.CollectionSpinMultiplier;
                 _flights.Add(new Flight { Coin = struck, Origin = impact });
                 _segmentOrigin = impact;
                 _next = FindFarthest(impact);
@@ -222,17 +279,19 @@ namespace GameEconomy
             {
                 Flight flight = _flights[index];
                 flight.Age += deltaTime;
-                Vector3 top = flight.Origin + Vector3.up * 0.7f;
+                Vector3 top = flight.Origin + Vector3.up * _settings.TossHeight;
                 if (flight.Age < tossDuration)
                 {
                     float toss = flight.Age / tossDuration;
                     flight.Coin.transform.position = Vector3.Lerp(flight.Origin, top, Mathf.Sin(toss * Mathf.PI * 0.5f));
+                    flight.Coin.RefreshPose();
                     continue;
                 }
                 float progress = Mathf.Clamp01((flight.Age - tossDuration) / flyDuration);
                 Vector3 point = Vector3.Lerp(top, _request.CollectionTarget.position, progress * progress);
-                point.y += Mathf.Sin(progress * Mathf.PI) * 1.7f;
+                point.y += Mathf.Sin(progress * Mathf.PI) * _settings.FlightArcHeight;
                 flight.Coin.transform.position = point;
+                flight.Coin.RefreshPose();
                 if (progress >= 1)
                 {
                     // Remove before notifying inventory observers: arrival can never be credited twice.
@@ -281,6 +340,7 @@ namespace GameEconomy
             _next = null;
             _segmentAge = 0;
             _fireOnLateUpdate = false;
+            _waitingForMerges = false;
             if (_projectile != null)
             {
                 Destroy(_projectile.gameObject);
@@ -300,6 +360,7 @@ namespace GameEconomy
         {
             _generation++;
             Finish();
+            _merges?.Cancel();
             foreach (CoinVisual coin in _pending)
             {
                 if (coin != null)

@@ -185,8 +185,8 @@ public static class RunEconomyIntegrationValidation
         RunServicesSettings services = Resources.Load<RunServicesSettings>(RunServicesSettings.ResourcePath);
         CoinDropSettings.DropRule rule = services.CoinDrops.GetRule(death.Kind);
         _expectedCoins += rule.Count * rule.Value;
-        _waveCoins += rule.Count;
-        Require(CoinService(_run).PendingCount == _waveCoins, "Missing/duplicate guaranteed coin drop.");
+        _waveCoins += rule.Count * rule.Value;
+        Require(CoinService(_run).PendingValue == _waveCoins, "Missing/duplicate guaranteed coin drop.");
         Require(death.RunId == _run.Economy.RunId && death.MaximumHealth > 0, "Invalid death snapshot.");
         foreach (ShardPickup pickup in ((ShardDropService)_run.Shards).GetComponentsInChildren<ShardPickup>())
         {

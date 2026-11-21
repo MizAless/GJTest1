@@ -31,4 +31,12 @@ MonoBehaviour:
   ChainBudget: 2.4
   MaximumHopTime: 0.12
   FlyTime: 0.65
-  TossTime: 0.14
+  TossTime: 0.3
+  TossHeight: 1.1
+  FlightArcHeight: 0.35
+  CollectionSpinMultiplier: 6
+  EnableMerging: 1
+  MergeThreshold: 5
+  MergeMoveTime: 0.22
+  MergeAbsorbTime: 0.12
+  MergeGrowTime: 0.18

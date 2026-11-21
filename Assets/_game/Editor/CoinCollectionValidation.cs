@@ -44,6 +44,11 @@ public static class CoinCollectionValidation
     {
         try
         {
+            EditorApplication.QueuePlayerLoopUpdate();
+            if (EditorApplication.isPaused)
+            {
+                EditorApplication.isPaused = false;
+            }
             Require(EditorApplication.timeSinceStartup - _started < 120, "Coin test timed out.");
             if (!EditorApplication.isPlaying || StaticShooterStage.Instance == null || Time.time < 0.3f)
             {
@@ -59,6 +64,7 @@ public static class CoinCollectionValidation
                 }
                 _settings = Object.Instantiate(Resources.Load<CoinDropSettings>(CoinDropSettings.ResourcePath));
                 Require(_settings != null, "Missing configured coin asset.");
+                _settings.EnableMerging = false;
                 _run = new RunEconomyContext(Resources.Load<RunEconomySettings>(RunEconomySettings.ResourcePath));
                 _service = new GameObject("Coin validation", typeof(CoinCollectionService)).GetComponent<CoinCollectionService>();
                 _service.Initialize(_run, _settings);

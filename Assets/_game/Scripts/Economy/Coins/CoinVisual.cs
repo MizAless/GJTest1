@@ -8,7 +8,7 @@ namespace GameEconomy
     {
         private const int WorldSortingOrigin = 80;
         private const float SizeGrowthPerValueDoubling = 0.15f;
-        private const float MaximumSizeGrowth = 0.5f;
+        private const float MaximumSizeGrowth = 0.85f;
         private static Mesh _mesh;
         private static Material _material;
         private Transform _disc;
@@ -17,6 +17,12 @@ namespace GameEconomy
         private Vector3 _ground;
         private float _phase;
         private float _height;
+        private float _angle;
+        private float _presentationScale = 1;
+        private Vector3 _baseDiscScale;
+        private Vector3 _baseShadowScale;
+        public float SpinMultiplier { get; set; } = 1;
+        public Vector3 GroundPosition => _ground;
         public int Value { get; private set; }
         public bool InFlight { get; set; }
 
@@ -26,6 +32,7 @@ namespace GameEconomy
             _ground = ground;
             _height = settings.HoverHeight;
             _phase = phase;
+            _angle = phase * Mathf.Rad2Deg;
             EnsureGeometry();
             GameObject disc = new GameObject("Gold coin", typeof(MeshFilter), typeof(MeshRenderer));
             _disc = disc.transform;
@@ -40,10 +47,26 @@ namespace GameEconomy
             _renderer.sharedMaterial = _material;
             _shadow = SoftGroundShadow.Create(transform, Vector3.zero, new Vector2(0.65f, 0.45f) * sizeMultiplier, 5);
             _shadow.transform.rotation = Quaternion.Euler(90, 0, 0);
+            _baseDiscScale = _disc.localScale;
+            _baseShadowScale = _shadow.transform.localScale;
             UpdatePose();
         }
 
         private void LateUpdate()
+        {
+            _angle += 145 * SpinMultiplier * Time.deltaTime;
+            UpdatePose();
+        }
+
+        public void SetPresentationScale(float scale)
+        {
+            _presentationScale = Mathf.Max(0, scale);
+            _disc.localScale = _baseDiscScale * _presentationScale;
+            _shadow.transform.localScale = _baseShadowScale * _presentationScale;
+            UpdatePose();
+        }
+
+        public void RefreshPose()
         {
             UpdatePose();
         }
@@ -61,11 +84,11 @@ namespace GameEconomy
             // Match the world-Z ordering already used by nearby props and enemies.
             // Use the current position so the coin also sorts correctly while flying home.
             _renderer.sortingOrder = WorldSortingOrigin - Mathf.RoundToInt(transform.position.z);
-            _disc.rotation = Quaternion.Euler(0, Time.time * 145 + _phase * Mathf.Rad2Deg, 0);
+            _disc.rotation = Quaternion.Euler(0, _angle, 0);
             _shadow.transform.position = new Vector3(transform.position.x, _ground.y + 0.015f, transform.position.z);
             float altitude = transform.position.y - _ground.y;
             Color color = Color.white;
-            color.a = Mathf.Clamp01(1 - altitude / 4);
+            color.a = Mathf.Clamp01(1 - altitude / 4) * Mathf.Clamp01(_presentationScale);
             _shadow.color = color;
         }
 
