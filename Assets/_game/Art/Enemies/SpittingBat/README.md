@@ -1,0 +1,20 @@
+﻿# Летучая мышь
+
+Быстро приближается с дальней дистанции по плавному зигзагу с небольшим колебанием высоты. Примерно в 10 м замедляется, надувает горло и плюёт слизью. Для первого теста: подготовка 0,45 с, которую можно сбить попаданием, затем короткое окно восстановления. Тень остаётся на земле, прицел и хитбокс следуют за корпусом.
+
+## Спрайты
+
+Оригинальные PNG из встроенного imagegen скопированы без растровых правок. Reference — одновременно канон дизайна и нейтральный кадр полёта. Для взмаха использовать последовательность FlapUp → Reference → FlapDown → Reference. Импорт Unity: Single Sprite, PPU 1000, центральный pivot, Point, без mipmaps и компрессии.
+
+## Промпты imagegen
+
+Reference: One canonical full-body flying bat enemy sprite for a stylized dark western Unity 2.5D game. Crisp chunky hand-pixeled art, hard stepped pixel clusters, warm sunset highlights, charcoal brown fur, muted burgundy wing membranes with ochre edges, two pointed ears, two tiny amber eyes, olive green throat patch. Front-facing at eye level, centered with both wings spread horizontally in a neutral glide, two small feet tucked, full silhouette and generous clear margins. Readable at small scale. True transparent alpha, no floor, shadow, text, frame, or effects. One sprite.
+
+Общий промпт поз, входное изображение Reference.png: Use attached canonical bat as character reference. Preserve exact face, pointed ears, amber eyes, brown fur, olive throat, burgundy membranes, ochre rim, proportions, pixel density, warm light, and front camera. Change only pose: <pose>. Keep the body's center and scale stable; full wings and ears with margins. One isolated sprite, genuine transparent alpha, no text, floor, shadow, particles or accessories.
+
+- FlapUp: Both wings swept sharply up in a symmetric V at the top of a wingbeat.
+- FlapDown: Both wings swept down below the shoulders at bottom of a wingbeat.
+
+- Windup (Reference.png): Edit this canonical pixel bat sprite into an anticipation pose. Preserve identical body scale, center, eyes, ears, lighting and image framing. Half fold wings, tilt head back, visibly inflate the olive throat; closed mouth. Full body, alpha background, no particles.
+- Spit: Head thrust toward camera, mouth open wide, throat deflated, wings spread for balance. No projectile in this image. PPU 1150 to compensate for the larger drawn head.
+- Slime (no reference): One compact acid olive-green slime glob projectile with ochre-green core and dark stepped pixel outline, readable at a distance. No trail or shadow. Crisp chunky western video game pixel art, centered transparent sprite. PPU 1800.
