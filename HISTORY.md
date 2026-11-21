@@ -589,3 +589,5 @@ CoinCollectionService.PendingValue — полная неполученная с�
 ## 2026-11-21 — Летучая мышь: спрайты
 
 В feature/spitting-bat от 5cb8512 подготовлены спрайты SpittingBat по ENEMY_ART_PIPELINE.md. PNG, параметры импорта и промпты находятся в Assets/_game/Art/Enemies/SpittingBat. Поведение, префаб и включение в волны ещё не подключены.
+
+SpittingBat: Slime.png получил фронтальный округлый силуэт. Холст 1536×1024 и GUID спрайта сохранены.
