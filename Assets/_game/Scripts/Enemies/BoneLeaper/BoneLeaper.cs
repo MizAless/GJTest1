@@ -2,11 +2,14 @@ using UnityEngine;
 
 public enum BoneLeaperState
 {
-    Running, Preparing, Falling, Down, Rising, Leaping, Landing, MeleeIdle, MeleeAttack, Dead
+    Running, Preparing, Falling, Down, Rising, Leaping, Landing, MeleeIdle, MeleeAttack, Dead, ProvokedRoar
 }
 
 public sealed class BoneLeaper : EnemyBehaviour
 {
+    private const float ProvokedRoarSeconds = 0.2f;
+
+    private bool IsRoaring => State == BoneLeaperState.Preparing || State == BoneLeaperState.ProvokedRoar;
     [SerializeField] private BoneLeaperSettings _settings;
     [SerializeField] private Transform _body;
     [SerializeField] private SpriteRenderer _visual;
@@ -70,7 +73,7 @@ public sealed class BoneLeaper : EnemyBehaviour
             }
             return;
         }
-        if (State == BoneLeaperState.Preparing && _telegraph != null && _telegraph.isPaused)
+        if (IsRoaring && _telegraph != null && _telegraph.isPaused)
         {
             _telegraph.Play(true);
         }
@@ -83,6 +86,12 @@ public sealed class BoneLeaper : EnemyBehaviour
                 break;
             case BoneLeaperState.Preparing:
                 if (_elapsed >= _settings.PrepareSeconds)
+                {
+                    BeginLeap();
+                }
+                break;
+            case BoneLeaperState.ProvokedRoar:
+                if (_elapsed >= ProvokedRoarSeconds)
                 {
                     BeginLeap();
                 }
@@ -202,7 +211,11 @@ public sealed class BoneLeaper : EnemyBehaviour
 
     public override void OnProjectileHit()
     {
-        if (State == BoneLeaperState.Preparing)
+        if (State == BoneLeaperState.Running)
+        {
+            SetState(BoneLeaperState.ProvokedRoar);
+        }
+        else if (State == BoneLeaperState.Preparing)
         {
             SetState(BoneLeaperState.Falling);
         }
@@ -219,7 +232,7 @@ public sealed class BoneLeaper : EnemyBehaviour
         State = state;
         _elapsed = 0;
         StopTelegraph();
-        if (state == BoneLeaperState.Preparing && _telegraph != null)
+        if (IsRoaring && _telegraph != null)
         {
             _telegraph.gameObject.SetActive(true);
             _telegraph.Play(true);
@@ -246,6 +259,7 @@ public sealed class BoneLeaper : EnemyBehaviour
                 pose = alternate ? _settings.RunB : _settings.RunA;
                 break;
             case BoneLeaperState.Preparing:
+            case BoneLeaperState.ProvokedRoar:
                 pose = _settings.Prepare;
                 break;
             case BoneLeaperState.Falling:
