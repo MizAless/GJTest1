@@ -8,6 +8,7 @@ public sealed class UpgradeSelection
     public int Slot { get; private set; } = -1;
     public bool AwaitingConfirmation { get; private set; }
     public event Action Changed;
+    public event Action<int, int> CartridgesSwapped;
 
     public UpgradeSelection(RunDirector run)
     {
@@ -57,8 +58,12 @@ public sealed class UpgradeSelection
         }
         else
         {
-            _run.SwapRewardCartridges(Slot, index);
+            int first = Slot;
             Slot = -1;
+            if (_run.SwapRewardCartridges(first, index))
+            {
+                CartridgesSwapped?.Invoke(first, index);
+            }
         }
         Changed?.Invoke();
     }

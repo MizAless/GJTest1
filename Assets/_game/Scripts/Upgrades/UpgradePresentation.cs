@@ -37,6 +37,7 @@ public class UpgradePresentation : MonoBehaviour
         _run = run;
         _clipProperties = new MaterialPropertyBlock();
         _selection = selection;
+        _selection.CartridgesSwapped += AnimateSwap;
         _image = image;
         _assets = Resources.Load<UpgradePresentationAssets>("Upgrades/PresentationAssets");
         if (_assets == null)
@@ -108,8 +109,13 @@ public class UpgradePresentation : MonoBehaviour
 
     public Vector2 SlotViewportPosition(int index)
     {
-        Vector3 position = _cartridges[index].transform.position;
+        Vector3 position = _bandolier.GetSlotWorldPosition(index);
         return _camera.WorldToViewportPoint(position);
+    }
+
+    private void AnimateSwap(int first, int second)
+    {
+        _bandolier.AnimateCartridgeSwap(first, second);
     }
 
     public void RenderNow(int width = 0, int height = 0)
@@ -231,6 +237,10 @@ public class UpgradePresentation : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_selection != null)
+        {
+            _selection.CartridgesSwapped -= AnimateSwap;
+        }
         ReleaseTexture();
         if (_moduleSurfaceMesh != null)
         {

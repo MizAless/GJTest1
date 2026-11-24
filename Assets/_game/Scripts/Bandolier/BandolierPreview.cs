@@ -9,6 +9,16 @@ public class BandolierPreview : MonoBehaviour
     private const float FoldDurationMultiplier = 0.65f;
     private const float CenterSlotIndex = 2.5f;
     private const float CartridgeRevealMargin = 0.44f;
+    private const float SwapDuration = 0.28f;
+
+    private struct CartridgeMotion
+    {
+        public Vector3 StartPosition;
+        public Quaternion StartRotation;
+        public float StartTime;
+        public float ArcHeight;
+        public bool Active;
+    }
 
     [Header("Layers")]
     [SerializeField] private Transform _presentation;
@@ -46,6 +56,7 @@ public class BandolierPreview : MonoBehaviour
     private MeshRenderer[][] _cartridgeLayers;
     private MeshRenderer[][] _shadowLayers;
     private readonly float[] _slotLift = new float[6];
+    private readonly CartridgeMotion[] _slotMotion = new CartridgeMotion[6];
     private float[] _loopMeshDepths;
 
     public void UpdateModuleAttachment(MeshRenderer renderer, int index)
@@ -80,6 +91,42 @@ public class BandolierPreview : MonoBehaviour
     public Transform GetCartridge(int index)
     {
         return _cartridges[index];
+    }
+
+    public Vector3 GetSlotWorldPosition(int index)
+    {
+        return _cartridges[index].parent.TransformPoint(GetSlotPosition(index));
+    }
+
+    public void AnimateCartridgeSwap(int first, int second)
+    {
+        // Capture both current poses before redirecting either slot, including during another swap.
+        Transform firstCartridge = _cartridges[first];
+        Transform secondCartridge = _cartridges[second];
+        Vector3 firstPosition = firstCartridge.position;
+        Quaternion firstRotation = firstCartridge.rotation;
+        StartSlotMotion(first, secondCartridge.position, secondCartridge.rotation, 0.55f);
+        StartSlotMotion(second, firstPosition, firstRotation, 1.35f);
+        UpdateCartridgePose(firstCartridge, first);
+        UpdateCartridgePose(secondCartridge, second);
+    }
+
+    private void StartSlotMotion(int index, Vector3 position, Quaternion rotation, float arcHeight)
+    {
+        Transform parent = _cartridges[index].parent;
+        _slotMotion[index] = new CartridgeMotion
+        {
+            StartPosition = parent.InverseTransformPoint(position),
+            StartRotation = Quaternion.Inverse(parent.rotation) * rotation,
+            StartTime = Time.unscaledTime,
+            ArcHeight = arcHeight,
+            Active = true
+        };
+    }
+
+    private void OnDisable()
+    {
+        System.Array.Clear(_slotMotion, 0, _slotMotion.Length);
     }
 
     public float Progress => _progress;
@@ -451,10 +498,7 @@ public class BandolierPreview : MonoBehaviour
         float bounce = Mathf.Abs(Mathf.Sin(impactAge * 62)) * kick * 0.035f;
 
         // Metal stays rigid: reveal only after the roll clears the whole cartridge.
-        cartridge.localPosition = new Vector3(
-            slotX + leatherImpact.x,
-            0.08f + leatherImpact.y,
-            -0.065f + leatherImpact.z - bounce);
+        cartridge.localPosition = SlotRestPosition(slotX, leatherImpact) - Vector3.forward * bounce;
         cartridge.localRotation = Quaternion.Euler(
             Mathf.Sin(impactAge * 51) * kick * 2,
             Mathf.Sin(impactAge * 48) * kick * 3,
@@ -463,6 +507,40 @@ public class BandolierPreview : MonoBehaviour
         float lift = _slotLift[index];
         cartridge.localPosition += new Vector3(0, 1.7f * lift, -0.25f * lift);
         cartridge.localRotation *= Quaternion.Euler(-8 * lift, 0, 12 * lift);
+        ApplySwapMotion(cartridge, index);
+    }
+
+    private Vector3 GetSlotPosition(int index)
+    {
+        float slotX = GetSlotX(index);
+        return SlotRestPosition(slotX, EvaluateLeatherImpact(slotX));
+    }
+
+    private static Vector3 SlotRestPosition(float slotX, Vector3 impact)
+    {
+        return new Vector3(slotX, 0.08f, -0.065f) + impact;
+    }
+
+    private void ApplySwapMotion(Transform cartridge, int index)
+    {
+        CartridgeMotion motion = _slotMotion[index];
+        if (!motion.Active)
+        {
+            return;
+        }
+
+        float progress = Mathf.Clamp01((Time.unscaledTime - motion.StartTime) / SwapDuration);
+        if (progress >= 1)
+        {
+            _slotMotion[index].Active = false;
+            return;
+        }
+
+        float blend = Mathf.SmoothStep(0, 1, progress);
+        float arc = Mathf.Sin(progress * Mathf.PI);
+        Vector3 clearance = new Vector3(0, motion.ArcHeight, -0.38f);
+        cartridge.localPosition = Vector3.Lerp(motion.StartPosition, cartridge.localPosition, blend) + clearance * arc;
+        cartridge.localRotation = Quaternion.Slerp(motion.StartRotation, cartridge.localRotation, blend);
     }
 
     private void UpdateCartridgeShadow(int index, bool isVisible)
