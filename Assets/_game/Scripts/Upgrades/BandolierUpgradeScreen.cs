@@ -18,6 +18,8 @@ public class BandolierUpgradeScreen : MonoBehaviour
     private readonly Image[] _offerPanels = new Image[3];
     private readonly Outline[] _offerOutlines = new Outline[3];
     private readonly RectTransform[] _slots = new RectTransform[6];
+    private const float TriggerHighlightAlpha = 0.15f;
+    private const float TriggerHighlightFadeSeconds = 0.16f;
     private readonly RawImage[] _triggerHighlights = new RawImage[6];
     private readonly HashSet<int> _triggerTargets = new HashSet<int>();
     private int _hoveredSlot = -1;
@@ -89,7 +91,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
             _slots[index].anchorMin = _slots[index].anchorMax = new Vector2(0.5f, 0.5f);
             _triggerHighlights[index] = CartridgeUiGlow.Add(button.transform, "Trigger destination");
             Color highlight = CartridgeUiGlow.TriggerColor;
-            highlight.a = 0.31f;
+            highlight.a = 0f;
             _triggerHighlights[index].color = highlight;
             _triggerHighlights[index].enabled = false;
             button.gameObject.AddComponent<UpgradeSlotHover>().Initialize(run, _tooltips, slot, HoverSlot);
@@ -237,6 +239,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
         }
         ClearSelection();
         HideTooltips();
+        UpdateTriggerHighlights(TriggerHighlightFadeSeconds);
         _view.gameObject.SetActive(false);
         _presentation.gameObject.SetActive(false);
     }
@@ -255,7 +258,6 @@ public class BandolierUpgradeScreen : MonoBehaviour
         TooltipPresenter.For(_canvas).HideAll();
         _hoveredSlot = -1;
         _triggerTargets.Clear();
-        RefreshTriggerHighlights();
     }
 
     private void HoverSlot(int index, bool entered)
@@ -270,14 +272,19 @@ public class BandolierUpgradeScreen : MonoBehaviour
             _hoveredSlot = -1;
             _triggerTargets.Clear();
         }
-        RefreshTriggerHighlights();
     }
 
-    private void RefreshTriggerHighlights()
+    private void UpdateTriggerHighlights(float deltaTime)
     {
         for (int index = 0; index < _triggerHighlights.Length; index++)
         {
-            _triggerHighlights[index].enabled = _triggerTargets.Contains(index);
+            RawImage highlight = _triggerHighlights[index];
+            Color color = highlight.color;
+            float target = _triggerTargets.Contains(index) ? TriggerHighlightAlpha : 0f;
+            float step = TriggerHighlightAlpha * deltaTime / TriggerHighlightFadeSeconds;
+            color.a = Mathf.MoveTowards(color.a, target, step);
+            highlight.color = color;
+            highlight.enabled = color.a > 0f;
         }
     }
 
@@ -395,6 +402,10 @@ public class BandolierUpgradeScreen : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (IsOpen)
+        {
+            UpdateTriggerHighlights(Time.unscaledDeltaTime);
+        }
         RefreshLayout();
     }
 

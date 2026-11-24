@@ -16,6 +16,7 @@ public static class CombatCartridgeHudValidation
     private static float _restingBadgeY;
     private static float _restingIconScale;
     private static int _step;
+    private static int _bandolierFadePhase;
     private static double _deadline;
     private static bool _lastOptionsEnabled;
     private static EnterPlayModeOptions _lastOptions;
@@ -209,10 +210,29 @@ public static class CombatCartridgeHudValidation
         }
 
         UpgradeSlotHover source = GameObject.Find("Upgrade slot 1").GetComponent<UpgradeSlotHover>();
-        source.OnPointerEnter(null);
         RawImage destination = GameObject.Find("Upgrade slot 2").transform.Find("Trigger destination").GetComponent<RawImage>();
-        Require(destination.enabled && Mathf.Approximately(destination.color.a, 0.31f),
-            "Bandolier did not highlight the target at half intensity");
+        if (_bandolierFadePhase == 0)
+        {
+            source.OnPointerEnter(null);
+            Require(!destination.enabled && destination.color.a == 0f, "Highlight must start transparent");
+            _bandolierFadePhase = 1;
+            return;
+        }
+        if (_bandolierFadePhase == 2)
+        {
+            if (!destination.enabled)
+            {
+                Require(destination.color.a == 0f, "Highlight did not fade to transparent");
+                Debug.Log("COMBAT_CARTRIDGE_HUD_VALIDATION_PASSED");
+                Finish(0);
+            }
+            return;
+        }
+        if (!Mathf.Approximately(destination.color.a, 0.15f))
+        {
+            return;
+        }
+        Require(destination.enabled, "Target highlight is not visible");
         Canvas canvas = _hud.GetComponentInParent<Canvas>();
         RectTransform canvasRect = (RectTransform)canvas.transform;
         TooltipView[] views = canvas.GetComponentsInChildren<TooltipView>();
@@ -224,9 +244,8 @@ public static class CombatCartridgeHudValidation
         }
         Capture("bandolier");
         source.OnPointerExit(null);
-        Require(!destination.enabled, "Bandolier did not clear the target");
-        Debug.Log("COMBAT_CARTRIDGE_HUD_VALIDATION_PASSED");
-        Finish(0);
+        Require(destination.enabled && destination.color.a > 0f, "Highlight disappeared immediately");
+        _bandolierFadePhase = 2;
     }
 
     private static Transform Socket(int index)
