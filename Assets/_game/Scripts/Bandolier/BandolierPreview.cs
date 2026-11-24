@@ -10,6 +10,8 @@ public class BandolierPreview : MonoBehaviour
     private const float CenterSlotIndex = 2.5f;
     private const float CartridgeRevealMargin = 0.44f;
     private const float SwapDuration = 0.40f;
+    private const float LateralStart = 0.16f;
+    private const float LateralEnd = 0.84f;
     private const float LowerTransferHeight = 2.6f;
     private const float UpperTransferHeight = 3.9f;
 
@@ -19,8 +21,7 @@ public class BandolierPreview : MonoBehaviour
         public Quaternion StartRotation;
         public float StartTime;
         public float TransferY;
-        public float LiftEnd;
-        public float TransferEnd;
+        public float TimingBias;
         public bool Active;
     }
 
@@ -126,8 +127,7 @@ public class BandolierPreview : MonoBehaviour
             StartTime = Time.unscaledTime,
             TransferY = Mathf.Max(start.y, GetSlotPosition(index).y
                 + (takesUpperPath ? UpperTransferHeight : LowerTransferHeight)),
-            LiftEnd = takesUpperPath ? 0.29f : 0.37f,
-            TransferEnd = takesUpperPath ? 0.72f : 0.66f,
+            TimingBias = takesUpperPath ? 0.22f : -0.22f,
             Active = true
         };
     }
@@ -546,40 +546,20 @@ public class BandolierPreview : MonoBehaviour
 
         Vector3 destination = cartridge.localPosition;
         Quaternion destinationRotation = cartridge.localRotation;
-        Vector3 raisedStart = motion.StartPosition;
-        raisedStart.y = motion.TransferY;
-        Vector3 raisedDestination = destination;
-        raisedDestination.y = motion.TransferY;
-
+        float time = progress + motion.TimingBias * progress * (1 - progress);
+        float travel = Mathf.SmoothStep(0, 1, time);
+        // Hold the slot's X near each end while the same continuous curve lifts or seats the casing.
+        float lateral = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(LateralStart, LateralEnd, travel));
+        float arc = Mathf.Sin(travel * Mathf.PI);
+        Vector3 position = Vector3.Lerp(motion.StartPosition, destination, lateral);
+        float baseY = Mathf.Lerp(motion.StartPosition.y, destination.y, travel);
+        position.y = Mathf.Lerp(baseY, motion.TransferY, arc);
+        position.z -= 0.12f * arc;
         float direction = Mathf.Sign(destination.x - motion.StartPosition.x);
-        Quaternion transferTilt = Quaternion.Euler(-5, 0, -10 * direction);
-
-        // Tilt late on extraction and straighten early on insertion to keep the casing clear of the leather.
-        if (progress < motion.LiftEnd)
-        {
-            float phase = progress / motion.LiftEnd;
-            float lift = 1 - Mathf.Pow(1 - phase, 3);
-            cartridge.localPosition = Vector3.Lerp(motion.StartPosition, raisedStart, lift);
-            float tilt = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.22f, 1, phase));
-            cartridge.localRotation = Quaternion.Slerp(motion.StartRotation, transferTilt, tilt);
-        }
-        else if (progress < motion.TransferEnd)
-        {
-            float phase = Mathf.InverseLerp(motion.LiftEnd, motion.TransferEnd, progress);
-            float transfer = Mathf.SmoothStep(0, 1, phase);
-            float arc = Mathf.Sin(transfer * Mathf.PI);
-            cartridge.localPosition = Vector3.Lerp(raisedStart, raisedDestination, transfer);
-            cartridge.localPosition += new Vector3(0, 0.18f, -0.12f) * arc;
-            cartridge.localRotation = transferTilt * Quaternion.Euler(0, 0, -6 * direction * arc);
-        }
-        else
-        {
-            float phase = Mathf.InverseLerp(motion.TransferEnd, 1, progress);
-            float insert = phase * phase * (2 - phase);
-            cartridge.localPosition = Vector3.Lerp(raisedDestination, destination, insert);
-            float straighten = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, 0.55f, phase));
-            cartridge.localRotation = Quaternion.Slerp(transferTilt, destinationRotation, straighten);
-        }
+        float tilt = arc * arc;
+        Quaternion baseRotation = Quaternion.Slerp(motion.StartRotation, destinationRotation, travel);
+        cartridge.localPosition = position;
+        cartridge.localRotation = baseRotation * Quaternion.Euler(-5 * tilt, 0, -16 * direction * tilt);
     }
 
     private void UpdateCartridgeShadow(int index, bool isVisible)
