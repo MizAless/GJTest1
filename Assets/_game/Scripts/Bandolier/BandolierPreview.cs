@@ -9,14 +9,18 @@ public class BandolierPreview : MonoBehaviour
     private const float FoldDurationMultiplier = 0.65f;
     private const float CenterSlotIndex = 2.5f;
     private const float CartridgeRevealMargin = 0.44f;
-    private const float SwapDuration = 0.28f;
+    private const float SwapDuration = 0.40f;
+    private const float LiftEnd = 0.33f;
+    private const float TransferEnd = 0.67f;
+    private const float LowerTransferHeight = 2.6f;
+    private const float UpperTransferHeight = 3.9f;
 
     private struct CartridgeMotion
     {
         public Vector3 StartPosition;
         public Quaternion StartRotation;
         public float StartTime;
-        public float ArcHeight;
+        public float TransferY;
         public bool Active;
     }
 
@@ -105,21 +109,22 @@ public class BandolierPreview : MonoBehaviour
         Transform secondCartridge = _cartridges[second];
         Vector3 firstPosition = firstCartridge.position;
         Quaternion firstRotation = firstCartridge.rotation;
-        StartSlotMotion(first, secondCartridge.position, secondCartridge.rotation, 0.55f);
-        StartSlotMotion(second, firstPosition, firstRotation, 1.35f);
+        StartSlotMotion(first, secondCartridge.position, secondCartridge.rotation, LowerTransferHeight);
+        StartSlotMotion(second, firstPosition, firstRotation, UpperTransferHeight);
         UpdateCartridgePose(firstCartridge, first);
         UpdateCartridgePose(secondCartridge, second);
     }
 
-    private void StartSlotMotion(int index, Vector3 position, Quaternion rotation, float arcHeight)
+    private void StartSlotMotion(int index, Vector3 position, Quaternion rotation, float transferHeight)
     {
         Transform parent = _cartridges[index].parent;
+        Vector3 start = parent.InverseTransformPoint(position);
         _slotMotion[index] = new CartridgeMotion
         {
-            StartPosition = parent.InverseTransformPoint(position),
+            StartPosition = start,
             StartRotation = Quaternion.Inverse(parent.rotation) * rotation,
             StartTime = Time.unscaledTime,
-            ArcHeight = arcHeight,
+            TransferY = Mathf.Max(start.y, GetSlotPosition(index).y + transferHeight),
             Active = true
         };
     }
@@ -536,11 +541,32 @@ public class BandolierPreview : MonoBehaviour
             return;
         }
 
-        float blend = Mathf.SmoothStep(0, 1, progress);
-        float arc = Mathf.Sin(progress * Mathf.PI);
-        Vector3 clearance = new Vector3(0, motion.ArcHeight, -0.38f);
-        cartridge.localPosition = Vector3.Lerp(motion.StartPosition, cartridge.localPosition, blend) + clearance * arc;
-        cartridge.localRotation = Quaternion.Slerp(motion.StartRotation, cartridge.localRotation, blend);
+        Vector3 destination = cartridge.localPosition;
+        Quaternion destinationRotation = cartridge.localRotation;
+        Vector3 raisedStart = motion.StartPosition;
+        raisedStart.y = motion.TransferY;
+        Vector3 raisedDestination = destination;
+        raisedDestination.y = motion.TransferY;
+
+        // Keep X fixed until the casing has cleared the loop, and again while inserting it.
+        if (progress < LiftEnd)
+        {
+            float lift = Mathf.SmoothStep(0, 1, progress / LiftEnd);
+            cartridge.localPosition = Vector3.Lerp(motion.StartPosition, raisedStart, lift);
+            cartridge.localRotation = Quaternion.Slerp(motion.StartRotation, Quaternion.identity, lift);
+        }
+        else if (progress < TransferEnd)
+        {
+            float transfer = Mathf.SmoothStep(0, 1, (progress - LiftEnd) / (TransferEnd - LiftEnd));
+            cartridge.localPosition = Vector3.Lerp(raisedStart, raisedDestination, transfer);
+            cartridge.localRotation = Quaternion.identity;
+        }
+        else
+        {
+            float insert = Mathf.SmoothStep(0, 1, (progress - TransferEnd) / (1 - TransferEnd));
+            cartridge.localPosition = Vector3.Lerp(raisedDestination, destination, insert);
+            cartridge.localRotation = Quaternion.Slerp(Quaternion.identity, destinationRotation, insert);
+        }
     }
 
     private void UpdateCartridgeShadow(int index, bool isVisible)
