@@ -78,7 +78,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
         _presentation = new GameObject("Upgrade presentation stage").AddComponent<UpgradePresentation>();
         _presentation.Initialize(run, _selection, image);
         _tooltips = _view.gameObject.AddComponent<StackedUpgradeTooltip>();
-        _tooltips.Initialize(canvas, rightBoundaryFraction: 0.4f);
+        _tooltips.Initialize(canvas);
         for (int index = 0; index < 6; index++)
         {
             int slot = index;

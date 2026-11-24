@@ -220,7 +220,7 @@ public static class CombatCartridgeHudValidation
         {
             Vector3 right = view.Rect.TransformPoint(new Vector3(view.Rect.rect.xMax, 0, 0));
             float edge = canvasRect.InverseTransformPoint(right).x;
-            Require(edge <= canvasRect.rect.xMin + canvasRect.rect.width * 0.405f, "Tooltip obscures trigger targets");
+            Require(edge <= canvasRect.rect.xMax, "Tooltip extends beyond the canvas");
         }
         Capture("bandolier");
         source.OnPointerExit(null);

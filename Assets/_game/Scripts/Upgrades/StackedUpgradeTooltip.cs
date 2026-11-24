@@ -8,17 +8,15 @@ public class StackedUpgradeTooltip : MonoBehaviour
     private RectTransform _canvasRect;
     private Canvas _canvas;
     private RectTransform _above;
-    private float _rightBoundaryFraction;
     private Vector2 _naturalSize;
     private object _owner;
     public bool IsVisible => _group != null && _group.gameObject.activeSelf;
     public bool HasModule => IsVisible && _module.gameObject.activeSelf;
 
-    public void Initialize(Canvas canvas, RectTransform above = null, float rightBoundaryFraction = 1f)
+    public void Initialize(Canvas canvas, RectTransform above = null)
     {
         _canvas = canvas;
         _above = above;
-        _rightBoundaryFraction = rightBoundaryFraction;
         _canvasRect = (RectTransform)canvas.transform;
         _group = new GameObject("Slot tooltips", typeof(RectTransform)).GetComponent<RectTransform>();
         _group.SetParent(_canvasRect, false);
@@ -104,11 +102,6 @@ public class StackedUpgradeTooltip : MonoBehaviour
             Rect region = _above.rect;
             Vector3 top = _above.TransformPoint(new Vector3(0, region.yMax, 0));
             bounds.yMin = Mathf.Clamp(_canvasRect.InverseTransformPoint(top).y + 8, bounds.yMin, bounds.yMax - 1);
-        }
-        if (_rightBoundaryFraction < 1f)
-        {
-            float boundary = _canvasRect.rect.xMin + _canvasRect.rect.width * _rightBoundaryFraction;
-            bounds.xMax = Mathf.Clamp(boundary, bounds.xMin + 1, bounds.xMax);
         }
         float scale = Mathf.Min(1, bounds.width / _naturalSize.x, bounds.height / _naturalSize.y);
         _group.localScale = Vector3.one * scale;
