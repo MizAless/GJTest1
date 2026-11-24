@@ -78,7 +78,7 @@ public class Shooter : MonoBehaviour
             if (layer.Trigger == AmmoTrigger.ShotNextEffect)
             {
                 int next = _bulletContainer.Next(slot+1);
-                if (RunUI.Instance != null) RunUI.Instance.Transfer(slot,next);
+                _bulletContainer.NotifyTransfer(slot, next);
                 CombatProfile nextProfile = _bulletContainer.Profiles[next].Copy();
                 nextProfile.SourceActorId = GetInstanceID();
                 yield return LaunchVolley(context, nextProfile);

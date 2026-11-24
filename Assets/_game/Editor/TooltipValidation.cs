@@ -69,16 +69,18 @@ public static class TooltipValidation
                 return;
             }
 
-            TooltipTrigger[] targets = Object.FindObjectsByType<TooltipTrigger>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            Assert(targets.Count(target => target.name.StartsWith("Socket ")) == 6,
-                "RunUI must expose six HUD cartridge tooltips.");
-            TooltipTrigger socket = targets.First(target => target.name == "Socket 1");
+            CombatCartridgeHud hud = Object.FindAnyObjectByType<CombatCartridgeHud>();
+            UpgradeSlotHover[] targets = hud.GetComponentsInChildren<UpgradeSlotHover>();
+            Assert(targets.Length == 6, "RunUI must expose six HUD cartridge tooltips.");
+            UpgradeSlotHover socket = targets.First(target => target.name == "Socket 1");
             socket.OnPointerEnter(new PointerEventData(EventSystem.current) { position = Input.mousePosition });
-            TooltipPresenter presenter = TooltipPresenter.For(socket.GetComponentInParent<Canvas>());
-            Assert(presenter.IsVisible, "Actual game HUD did not show the tooltip.");
-            Assert(presenter.View.GetComponentsInChildren<Text>().Any(label => label.text == RunDirector.Instance.Drum.Cartridges[0].Name), "HUD tooltip has the wrong cartridge.");
+            StackedUpgradeTooltip tooltips = hud.GetComponent<StackedUpgradeTooltip>();
+            Assert(tooltips.IsVisible, "Actual game HUD did not show the tooltip.");
+            TooltipView[] views = hud.GetComponentInParent<Canvas>().GetComponentsInChildren<TooltipView>();
+            Assert(views.SelectMany(view => view.GetComponentsInChildren<Text>())
+                .Any(label => label.text == RunDirector.Instance.Drum.Cartridges[0].Name), "HUD tooltip has the wrong cartridge.");
             socket.OnPointerExit(null);
-            Assert(!presenter.IsVisible, "Actual game HUD did not hide the tooltip.");
+            Assert(!tooltips.IsVisible, "Actual game HUD did not hide the tooltip.");
             File.AppendAllText("Artifacts/tooltip-validation.txt", " Game scene: six HUD slots, actual cartridge data and hover enter/exit passed.");
             Debug.Log("TOOLTIP_GAME_UI_VALIDATION_PASSED");
             EditorApplication.update -= Check;

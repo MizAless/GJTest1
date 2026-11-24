@@ -12,16 +12,13 @@ public class RunUI : MonoBehaviour
     Canvas _canvas;
     Font _font;
     RectTransform _root, _modal;
-    Text _round, _note, _detailText;
+    Text _round, _note;
+    private CombatCartridgeHud _cartridgeHud;
     private Text _heroHealth;
     private Text _coins;
-    GameObject _detail;
     private BandolierUpgradeScreen _upgradeScreen;
     public BandolierUpgradeScreen UpgradeScreen => _upgradeScreen;
-    readonly List<Button> _hud = new List<Button>();
     readonly Dictionary<Enemy,Text> _labels = new Dictionary<Enemy,Text>();
-    int _detailSlot=-1;
-    float[] _pulses=new float[6];
     static Color Panel => new Color(.07f,.1f,.15f,.96f);
     static Color Gold => new Color(1,.74f,.38f);
     public void Initialize(RunDirector run)
@@ -38,20 +35,11 @@ public class RunUI : MonoBehaviour
         _coins = Label(top, "Coins", 805, 6, 170, 26, 17);
         _coins.alignment = TextAnchor.MiddleRight;
         _coins.color = Gold;
-        for (int i = 0; i < 6; i++)
-        {
-            int index = i;
-            Button button = MakeButton(_root, "Socket " + (i + 1), 24 + i * 206, 618, 196, 84, () => Inspect(index));
-            button.gameObject.AddComponent<TooltipTrigger>().Bind(() => SlotTooltip(index));
-            _hud.Add(button);
-        }
-        _detail=PanelRect(_root,"Cartridge inspection",20,88,370,220,Panel).gameObject;
-        _detailText=Label(_detail.transform,"Details",12,10,346,200,15); _detail.SetActive(false);
+        _cartridgeHud = CombatCartridgeHud.Create(run, _canvas);
         _upgradeScreen = gameObject.AddComponent<BandolierUpgradeScreen>();
         _upgradeScreen.Initialize(run, _canvas);
         _modal = PanelRect(_root, "Victory screen", 0, 0, 1280, 720, new Color(0.025f, 0.04f, 0.065f, 0.98f));
         _modal.gameObject.SetActive(false);
-        run.Drum.Transferred+=Transfer;
         Refresh();
     }
     RectTransform Rect(Transform parent,string name,float x,float y,float width,float height)
@@ -81,7 +69,7 @@ public class RunUI : MonoBehaviour
             return;
         }
         TooltipPresenter.For(_canvas).HideAll();
-        _detail.SetActive(false);
+        _cartridgeHud.gameObject.SetActive(false);
         _upgradeScreen.ShowStage();
     }
 
@@ -89,16 +77,13 @@ public class RunUI : MonoBehaviour
     {
         TooltipPresenter.For(_canvas).HideAll();
         _upgradeScreen.Close();
+        _cartridgeHud.gameObject.SetActive(true);
         Refresh();
-    }
-
-    private TooltipContent SlotTooltip(int index)
-    {
-        return AmmoTooltipContent.Create(_run.Drum.Cartridges[index], _run.Drum.Sockets[index]);
     }
 
     public void ShowVictory()
     {
+        _cartridgeHud.gameObject.SetActive(false);
         _modal.gameObject.SetActive(true);
         foreach (Transform child in _modal)
         {
@@ -123,7 +108,7 @@ public class RunUI : MonoBehaviour
     {
         _upgradeScreen.Close();
         TooltipPresenter.For(_canvas).HideAll();
-        _detail.SetActive(false);
+        _cartridgeHud.gameObject.SetActive(false);
         _modal.gameObject.SetActive(true);
         foreach (Transform child in _modal)
         {
@@ -141,19 +126,6 @@ public class RunUI : MonoBehaviour
         TextOf(restart, "Новый забег · R", Gold);
     }
 
-    void Inspect(int slot)
-    {
-        if(_run.AwaitingReward) return;
-        if(_detail.activeSelf&&_detailSlot==slot) {_detail.SetActive(false);return;}
-        _detailSlot=slot;_detail.SetActive(true);
-        var item=_run.Drum.Cartridges[slot];var socket=_run.Drum.Sockets[slot];
-        _detailText.text="ГНЕЗДО "+(slot+1)+" · урон "+_run.Drum.Profiles[slot].Damage.ToString("0.#")+"\n"+item.Description+"\nМОДУЛЬ: "+(socket==null?"нет":socket.Description);
-    }
-    public void Transfer(int source,int target)
-    {
-        _pulses[source]=_pulses[target]=Time.unscaledTime+.7f;
-        Note("Срабатывание: гнездо "+(source+1)+" → "+(target+1));
-    }
     public void Note(string text) { if(_note!=null) _note.text=text; }
     void Update() { if(_run!=null) Refresh(); }
     void Refresh()
@@ -190,14 +162,6 @@ public class RunUI : MonoBehaviour
                 _round.text += " · ПЕРЕЗАРЯДКА";
             }
         }
-        for(int i=0;i<_hud.Count;i++)
-        {
-            var item=_run.Drum.Cartridges[i]; var module=_run.Drum.Sockets[i];
-            string text=(i+1)+" · "+_run.Drum.Profiles[i].Damage.ToString("0.#")+" урона\n"+item.Properties.Description().Replace('\n',' ')+"\n"+(module==null?"Без модуля":"М: "+module.Properties.Description().Replace('\n',' '));
-            TextOf(_hud[i],text,i<_run.Drum.Used?new Color(.5f,.52f,.57f):AmmoItem.RarityColor(item.Rarity));
-            _hud[i].GetComponent<Image>().color=_pulses[i]>Time.unscaledTime?new Color(.45f,.34f,.16f):i==_run.Drum.Used?new Color(.25f,.27f,.22f):new Color(.1f,.14f,.2f,.95f);
-            _hud[i].GetComponentInChildren<Text>().fontSize=12;
-        }
         foreach(var enemy in _labels.Keys.Where(e=>e==null||!e.IsAlive).ToArray()) { if(_labels[enemy]!=null) Destroy(_labels[enemy].gameObject);_labels.Remove(enemy); }
         foreach(var enemy in G.Enemies)
         {
@@ -221,5 +185,5 @@ public class RunUI : MonoBehaviour
         float start=Time.time;while(Time.time-start<.55f) {float t=Time.time-start;r.anchoredPosition=local+Vector2.up*(20+t*65);text.color=new Color(color.r,color.g,color.b,1-t/.55f);yield return null;}
         Destroy(text.gameObject);
     }
-    void OnDestroy() { if(_run!=null&&_run.Drum!=null) _run.Drum.Transferred-=Transfer;if(_canvas!=null) Destroy(_canvas.gameObject);if(Instance==this) Instance=null; }
+    void OnDestroy() { if(_canvas!=null) Destroy(_canvas.gameObject);if(Instance==this) Instance=null; }
 }

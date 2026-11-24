@@ -17,6 +17,7 @@ public class BulletContainer : MonoBehaviour
     public event Action Shooted;
     public event Action Reloaded;
     public event Action<int,int> Transferred;
+    public event Action<int, int> CombatTransferred;
     private sealed class RuntimeGrant
     {
         public int Target;
@@ -71,7 +72,7 @@ public class BulletContainer : MonoBehaviour
     public int Next(int n) => (n + MaxBullets) % MaxBullets;
     public IEnumerable<int> Destinations(int i, AmmoTrigger trigger)
     {
-        if (trigger == AmmoTrigger.ReloadNext || trigger == AmmoTrigger.ShotNext) yield return Next(i+1);
+        if (trigger == AmmoTrigger.ReloadNext || trigger == AmmoTrigger.ShotNext || trigger == AmmoTrigger.ShotNextEffect) yield return Next(i+1);
         if (trigger == AmmoTrigger.ReloadPrevious || trigger == AmmoTrigger.ShotPrevious) yield return Next(i-1);
         if (trigger == AmmoTrigger.ReloadTwo || trigger == AmmoTrigger.ShotTwo) { yield return Next(i+1); yield return Next(i+2); }
         if (trigger == AmmoTrigger.ReloadAll) for (int n = 1; n < MaxBullets; n++) yield return Next(i+n);
@@ -83,11 +84,63 @@ public class BulletContainer : MonoBehaviour
         {
             _runtimeGrants.Add(new RuntimeGrant { Target = target, Properties = layer.Properties.Copy() });
         }
-        if (!_silentRefresh)
+        NotifyTransfer(source, target);
+    }
+
+    internal void NotifyTransfer(int source, int target)
+    {
+        if (_silentRefresh)
         {
-            Transferred?.Invoke(source, target);
+            return;
+        }
+
+        Transferred?.Invoke(source, target);
+        if (!_buildingProfiles || IsReloading)
+        {
+            CombatTransferred?.Invoke(source, target);
         }
     }
+
+    public void GetTriggerTargets(int source, ISet<int> targets)
+    {
+        targets.Clear();
+        foreach (AmmoItem layer in Layers(source))
+        {
+            if (layer.Trigger == AmmoTrigger.ReloadRepeat)
+            {
+                int previous = Next(source - 1);
+                foreach (AmmoItem original in RepeatedReloadLayers(previous, layer))
+                {
+                    targets.Add(previous);
+                    targets.UnionWith(Destinations(previous, original.Trigger));
+                }
+            }
+            else
+            {
+                targets.UnionWith(Destinations(source, layer.Trigger));
+            }
+        }
+        targets.Remove(source);
+    }
+
+    private IEnumerable<AmmoItem> RepeatedReloadLayers(int previous, AmmoItem repeat)
+    {
+        foreach (AmmoItem original in Layers(previous))
+        {
+            // The linking intrinsic repeats only another intrinsic. Rolled repeat
+            // can also repeat reload triggers from affixes or the socket module.
+            if ((!repeat.IsTriggerPayload || original.IsTriggerPayload) && IsReloadGrant(original.Trigger))
+            {
+                yield return original;
+            }
+        }
+    }
+
+    private static bool IsReloadGrant(AmmoTrigger trigger)
+    {
+        return trigger >= AmmoTrigger.ReloadNext && trigger <= AmmoTrigger.ReloadAll;
+    }
+
     public void Rebuild()
     {
         Used = 0;
@@ -153,18 +206,15 @@ public class BulletContainer : MonoBehaviour
                 if (layer.Trigger == AmmoTrigger.ReloadRepeat)
                 {
                     int previous = Next(slot - 1);
-                    if (!_silentRefresh)
+                    bool announcedRepeat = false;
+                    foreach (AmmoItem original in RepeatedReloadLayers(previous, layer))
                     {
-                        Transferred?.Invoke(slot, previous);
-                    }
-                    foreach (AmmoItem original in Layers(previous))
-                    {
-                        // The linking type repeats an intrinsic, while a rolled repeat
-                        // keeps its existing ability to repeat additional triggers too.
-                        if (!layer.IsTriggerPayload || original.IsTriggerPayload)
+                        if (!announcedRepeat)
                         {
-                            ApplyReloadTrigger(previous, original);
+                            NotifyTransfer(slot, previous);
+                            announcedRepeat = true;
                         }
+                        ApplyReloadTrigger(previous, original);
                     }
                 }
                 else
@@ -177,7 +227,7 @@ public class BulletContainer : MonoBehaviour
 
     private void ApplyReloadTrigger(int source, AmmoItem layer)
     {
-        if (layer.Trigger < AmmoTrigger.ReloadNext || layer.Trigger > AmmoTrigger.ReloadAll)
+        if (!IsReloadGrant(layer.Trigger))
         {
             return;
         }

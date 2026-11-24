@@ -2,19 +2,22 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// Shop thumbnails use the same four-mesh prefab and sprite mapping as the bandolier.
+// HUD and shop thumbnails use the same four-mesh prefab and sprite mapping as the bandolier.
 internal sealed class CartridgeIconCache : IDisposable
 {
-    private readonly Dictionary<Guid, RenderTexture> _textures = new Dictionary<Guid, RenderTexture>();
+    private readonly Dictionary<int, RenderTexture> _textures = new Dictionary<int, RenderTexture>();
 
-    public RenderTexture Get(Guid id, AmmoItem item)
+    public const float AspectRatio = 0.75f;
+
+    public RenderTexture Get(AmmoItem item)
     {
+        int id = item.Archetype == null ? 0 : item.Archetype.VisualIndex;
         if (_textures.TryGetValue(id, out RenderTexture existing))
         {
             return existing;
         }
         UpgradePresentationAssets assets = Resources.Load<UpgradePresentationAssets>("Upgrades/PresentationAssets");
-        GameObject root = new GameObject("Shop thumbnail studio");
+        GameObject root = new GameObject("Cartridge thumbnail studio");
         root.transform.position = new Vector3(-2000, 2000, 0);
         CartridgeVisual visual = UnityEngine.Object.Instantiate(assets.CartridgePrefab, root.transform);
         visual.transform.localPosition = Vector3.zero;
@@ -35,6 +38,7 @@ internal sealed class CartridgeIconCache : IDisposable
         camera.enabled = false;
         camera.orthographic = true;
         camera.orthographicSize = Mathf.Max(0.1f, bounds.size.y * 0.57f, bounds.size.x * 0.76f);
+        camera.aspect = AspectRatio;
         camera.clearFlags = CameraClearFlags.SolidColor;
         camera.backgroundColor = Color.clear;
         camera.cullingMask = 1 << 30;
@@ -43,8 +47,8 @@ internal sealed class CartridgeIconCache : IDisposable
         // The camera shares the root but the visual remains at the original world position.
         visual.transform.SetParent(null, true);
         root.transform.position = bounds.center + Vector3.back * 10;
-        var texture = new RenderTexture(96, 128, 24, RenderTextureFormat.ARGB32);
-        texture.name = "Shop cartridge icon";
+        var texture = new RenderTexture(144, 192, 24, RenderTextureFormat.ARGB32);
+        texture.name = "Cartridge icon";
         camera.targetTexture = texture;
         camera.Render();
         camera.targetTexture = null;
