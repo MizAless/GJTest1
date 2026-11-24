@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using GameEconomy;
@@ -17,6 +18,9 @@ public class BandolierUpgradeScreen : MonoBehaviour
     private readonly Image[] _offerPanels = new Image[3];
     private readonly Outline[] _offerOutlines = new Outline[3];
     private readonly RectTransform[] _slots = new RectTransform[6];
+    private readonly RawImage[] _triggerHighlights = new RawImage[6];
+    private readonly HashSet<int> _triggerTargets = new HashSet<int>();
+    private int _hoveredSlot = -1;
     private UpgradeSelection _selection;
     private UpgradePresentation _presentation;
     private StackedUpgradeTooltip _tooltips;
@@ -74,7 +78,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
         _presentation = new GameObject("Upgrade presentation stage").AddComponent<UpgradePresentation>();
         _presentation.Initialize(run, _selection, image);
         _tooltips = _view.gameObject.AddComponent<StackedUpgradeTooltip>();
-        _tooltips.Initialize(canvas);
+        _tooltips.Initialize(canvas, rightBoundaryFraction: 0.4f);
         for (int index = 0; index < 6; index++)
         {
             int slot = index;
@@ -83,7 +87,12 @@ public class BandolierUpgradeScreen : MonoBehaviour
             button.GetComponent<Image>().color = Color.clear;
             _slots[index] = (RectTransform)button.transform;
             _slots[index].anchorMin = _slots[index].anchorMax = new Vector2(0.5f, 0.5f);
-            button.gameObject.AddComponent<UpgradeSlotHover>().Initialize(run, _tooltips, slot);
+            _triggerHighlights[index] = CartridgeUiGlow.Add(button.transform, "Trigger destination");
+            Color highlight = CartridgeUiGlow.TriggerColor;
+            highlight.a = 0.62f;
+            _triggerHighlights[index].color = highlight;
+            _triggerHighlights[index].enabled = false;
+            button.gameObject.AddComponent<UpgradeSlotHover>().Initialize(run, _tooltips, slot, HoverSlot);
             Text number = Label(button.transform, "Slot number", new Vector2(0, 0), new Vector2(1, 0.12f), 16);
             number.text = (index + 1).ToString();
             number.alignment = TextAnchor.MiddleCenter;
@@ -244,6 +253,32 @@ public class BandolierUpgradeScreen : MonoBehaviour
     {
         _tooltips.HideAll();
         TooltipPresenter.For(_canvas).HideAll();
+        _hoveredSlot = -1;
+        _triggerTargets.Clear();
+        RefreshTriggerHighlights();
+    }
+
+    private void HoverSlot(int index, bool entered)
+    {
+        if (entered)
+        {
+            _hoveredSlot = index;
+            _run.Drum.GetTriggerTargets(index, _triggerTargets);
+        }
+        else if (_hoveredSlot == index)
+        {
+            _hoveredSlot = -1;
+            _triggerTargets.Clear();
+        }
+        RefreshTriggerHighlights();
+    }
+
+    private void RefreshTriggerHighlights()
+    {
+        for (int index = 0; index < _triggerHighlights.Length; index++)
+        {
+            _triggerHighlights[index].enabled = _triggerTargets.Contains(index);
+        }
     }
 
     private void Refresh()
@@ -376,6 +411,9 @@ public class BandolierUpgradeScreen : MonoBehaviour
             float x = (viewport.x - 0.5f) * canvasRect.rect.width;
             _slots[index].anchoredPosition = new Vector2(x, canvasRect.rect.height * 0.02f);
             _slots[index].sizeDelta = new Vector2(canvasRect.rect.width * 0.074f, canvasRect.rect.height * 0.62f);
+            RectTransform highlight = _triggerHighlights[index].rectTransform;
+            highlight.sizeDelta = new Vector2(_slots[index].rect.width * 1.3f, canvasRect.rect.height * 0.39f);
+            highlight.anchoredPosition = new Vector2(0, (viewport.y - 0.52f) * canvasRect.rect.height);
         }
     }
 

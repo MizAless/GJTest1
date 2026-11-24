@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 public class StackedUpgradeTooltip : MonoBehaviour
 {
@@ -7,14 +7,18 @@ public class StackedUpgradeTooltip : MonoBehaviour
     private RectTransform _group;
     private RectTransform _canvasRect;
     private Canvas _canvas;
+    private RectTransform _above;
+    private float _rightBoundaryFraction;
     private Vector2 _naturalSize;
     private object _owner;
     public bool IsVisible => _group != null && _group.gameObject.activeSelf;
     public bool HasModule => IsVisible && _module.gameObject.activeSelf;
 
-    public void Initialize(Canvas canvas)
+    public void Initialize(Canvas canvas, RectTransform above = null, float rightBoundaryFraction = 1f)
     {
         _canvas = canvas;
+        _above = above;
+        _rightBoundaryFraction = rightBoundaryFraction;
         _canvasRect = (RectTransform)canvas.transform;
         _group = new GameObject("Slot tooltips", typeof(RectTransform)).GetComponent<RectTransform>();
         _group.SetParent(_canvasRect, false);
@@ -95,6 +99,17 @@ public class StackedUpgradeTooltip : MonoBehaviour
         RectTransformUtility.ScreenPointToLocalPointInRectangle(_canvasRect, Screen.safeArea.max, camera, out Vector2 safeMax);
         bounds = Rect.MinMaxRect(Mathf.Max(bounds.xMin, safeMin.x) + 12, Mathf.Max(bounds.yMin, safeMin.y) + 12,
             Mathf.Min(bounds.xMax, safeMax.x) - 12, Mathf.Min(bounds.yMax, safeMax.y) - 12);
+        if (_above != null)
+        {
+            Rect region = _above.rect;
+            Vector3 top = _above.TransformPoint(new Vector3(0, region.yMax, 0));
+            bounds.yMin = Mathf.Clamp(_canvasRect.InverseTransformPoint(top).y + 8, bounds.yMin, bounds.yMax - 1);
+        }
+        if (_rightBoundaryFraction < 1f)
+        {
+            float boundary = _canvasRect.rect.xMin + _canvasRect.rect.width * _rightBoundaryFraction;
+            bounds.xMax = Mathf.Clamp(boundary, bounds.xMin + 1, bounds.xMax);
+        }
         float scale = Mathf.Min(1, bounds.width / _naturalSize.x, bounds.height / _naturalSize.y);
         _group.localScale = Vector3.one * scale;
         Vector2 size = _naturalSize * scale;

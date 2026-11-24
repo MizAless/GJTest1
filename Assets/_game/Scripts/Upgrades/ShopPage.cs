@@ -93,7 +93,7 @@ public sealed class ShopPage : MonoBehaviour
                 RawImage icon = IntermissionWidgets.Rect(rect, "Cartridge icon", new Vector2(0.01f, 0.03f),
                     new Vector2(0.22f, 0.97f)).gameObject.AddComponent<RawImage>();
                 icon.raycastTarget = false;
-                icon.texture = _icons.Get(offer.Id, preview);
+                icon.texture = _icons.Get(preview);
                 button.gameObject.AddComponent<TooltipTrigger>().Bind(() => AmmoTooltipContent.Create(preview));
             }
             else
