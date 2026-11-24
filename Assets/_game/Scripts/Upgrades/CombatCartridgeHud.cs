@@ -7,17 +7,25 @@ public sealed class CombatCartridgeHud : MonoBehaviour
 {
     private const float RechargeBatchSpacing = 0.1f;
     private const float PulseSeconds = 0.32f;
+    private const float HudWidthFraction = 0.25f;
+    private const float IconToSlotWidth = 1.58f;
+    private const float IconHeightLimit = 0.208f;
+    private const float ReadyBrightnessRatio = 1.1f;
 
     private static readonly Color ReadyGold = new Color(1f, 0.72f, 0.31f);
     private static readonly Color ShotTransferColor = new Color(1f, 0.57f, 0.34f);
+    // UI vertex colors cap at white. Keep the ready cartridge 10% brighter than the idle ones.
+    private static readonly Color IdleTint = new Color(1f / ReadyBrightnessRatio, 1f / ReadyBrightnessRatio, 1f / ReadyBrightnessRatio);
     private static readonly Color SpentTint = new Color(0.48f, 0.47f, 0.5f, 0.46f);
 
     private sealed class Slot
     {
         public RawImage Cartridge;
         public RawImage Halo;
-        public Image Marker;
-        public Image Module;
+        public CanvasGroup RarityBadge;
+        public Image RarityFill;
+        public BulletRarity? Rarity;
+        public float HoverAmount;
         public float PulseUntil;
         public Color PulseColor;
     }
@@ -36,7 +44,9 @@ public sealed class CombatCartridgeHud : MonoBehaviour
 
     public static CombatCartridgeHud Create(RunDirector run, Canvas canvas)
     {
-        RectTransform rect = ChildRect(canvas.transform, "Combat cartridges", new Vector2(0.67f, 0f), new Vector2(0.975f, 0f));
+        const float rightEdge = 0.975f;
+        RectTransform rect = ChildRect(canvas.transform, "Combat cartridges",
+            new Vector2(rightEdge - HudWidthFraction, 0f), new Vector2(rightEdge, 0f));
         rect.pivot = new Vector2(0.5f, 0f);
         rect.anchoredPosition = new Vector2(0f, 18f);
         CombatCartridgeHud hud = rect.gameObject.AddComponent<CombatCartridgeHud>();
@@ -74,17 +84,22 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         RawImage halo = CartridgeUiGlow.Add(column, "Cartridge highlight");
         SetAnchors(halo.rectTransform, new Vector2(-0.24f, 0.04f), new Vector2(1.24f, 1.12f));
 
-        RawImage icon = ChildRect(column, "Cartridge visual", new Vector2(0.5f, 0.55f),
-            new Vector2(0.5f, 0.55f)).gameObject.AddComponent<RawImage>();
+        // Draw the badge first so it slides under the opaque pixels of the cartridge.
+        Vector2 badgeAnchor = new Vector2(0.5f, 0f);
+        Image border = Decoration(column, "Rarity badge", badgeAnchor, badgeAnchor);
+        border.rectTransform.sizeDelta = new Vector2(15f, 5f);
+        border.color = Color.black;
+        CanvasGroup badge = border.gameObject.AddComponent<CanvasGroup>();
+        badge.blocksRaycasts = false;
+        badge.interactable = false;
+        Image fill = Decoration(border.rectTransform, "Rarity color", Vector2.zero, Vector2.one);
+        fill.rectTransform.offsetMin = Vector2.one;
+        fill.rectTransform.offsetMax = new Vector2(-1f, 0f);
+
+        Vector2 iconAnchor = new Vector2(0.5f, 0.55f);
+        RawImage icon = ChildRect(column, "Cartridge visual", iconAnchor, iconAnchor).gameObject.AddComponent<RawImage>();
         icon.raycastTarget = false;
-
-        Image module = Decoration(column, "Module marker", new Vector2(0.78f, 0.25f), new Vector2(0.78f, 0.25f));
-        module.rectTransform.sizeDelta = new Vector2(7f, 7f);
-        module.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-
-        Image marker = Decoration(column, "Chamber marker", new Vector2(0.35f, 0), new Vector2(0.65f, 0));
-        marker.rectTransform.sizeDelta = new Vector2(0f, 3f);
-        return new Slot { Cartridge = icon, Halo = halo, Marker = marker, Module = module };
+        return new Slot { Cartridge = icon, Halo = halo, RarityBadge = badge, RarityFill = fill };
     }
 
     private void LateUpdate()
@@ -98,7 +113,8 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     private void UpdateLayout()
     {
         float cellWidth = _rect.rect.width / _slots.Length;
-        float iconHeight = Mathf.Min(cellWidth / CartridgeIconCache.AspectRatio, _canvasRect.rect.height * 0.16f);
+        float iconHeight = Mathf.Min(cellWidth * IconToSlotWidth / CartridgeIconCache.AspectRatio,
+            _canvasRect.rect.height * IconHeightLimit);
         if (Mathf.Approximately(iconHeight, _slotHeight))
         {
             return;
@@ -117,12 +133,13 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         for (int index = 0; index < _slots.Length; index++)
         {
             Slot slot = _slots[index];
-            slot.Cartridge.texture = _icons.Get(_drum.Cartridges[index]);
-            AmmoItem module = _drum.Sockets[index];
-            slot.Module.enabled = module != null;
-            if (module != null)
+            AmmoItem item = _drum.Cartridges[index];
+            slot.Cartridge.texture = _icons.Get(item);
+            if (slot.Rarity != item.Rarity)
             {
-                slot.Module.color = AmmoItem.RarityColor(module.Rarity);
+                slot.Rarity = item.Rarity;
+                slot.RarityFill.color = AmmoItem.RarityColor(item.Rarity);
+                slot.RarityBadge.gameObject.SetActive(item.Rarity != BulletRarity.Common);
             }
         }
     }
@@ -137,14 +154,8 @@ public sealed class CombatCartridgeHud : MonoBehaviour
             bool spent = index < _drum.Used;
             bool current = index == _drum.Used && !_drum.IsReloading;
             bool destination = _targets.Contains(index);
-            Transform icon = slot.Cartridge.transform;
-            Vector3 scale = Vector3.one * (current ? 1.15f : 1f);
-            icon.localScale = Vector3.Lerp(icon.localScale, scale, blend);
-            float height = spent ? -4f : 0f;
-            Vector2 offset = Vector2.up * (current ? 7f : height);
-            slot.Cartridge.rectTransform.anchoredPosition =
-                Vector2.Lerp(slot.Cartridge.rectTransform.anchoredPosition, offset, blend);
-            slot.Cartridge.color = Color.Lerp(slot.Cartridge.color, spent ? SpentTint : Color.white, blend);
+            slot.HoverAmount = Mathf.Lerp(slot.HoverAmount, _hovered == index ? 1f : 0f, blend);
+            UpdateCartridge(slot, spent, current, blend);
 
             float pulse = Mathf.Clamp01((slot.PulseUntil - now) / PulseSeconds);
             Color glow = destination ? CartridgeUiGlow.TriggerColor : ReadyGold;
@@ -157,18 +168,37 @@ public sealed class CombatCartridgeHud : MonoBehaviour
             slot.Halo.color = glow;
             slot.Halo.enabled = glow.a > 0f;
             slot.Halo.transform.localScale = Vector3.one * (1f + pulse * 0.22f);
-            Color marker = new Color(0.56f, 0.43f, 0.26f, spent ? 0.24f : 0.65f);
-            if (destination)
-            {
-                marker = CartridgeUiGlow.TriggerColor;
-            }
-            else if (current)
-            {
-                marker = ReadyGold;
-            }
-            slot.Marker.color = Color.Lerp(marker, slot.PulseColor, pulse);
-            slot.Module.canvasRenderer.SetAlpha(spent ? 0.4f : 1f);
         }
+    }
+
+    private void UpdateCartridge(Slot slot, bool spent, bool current, float blend)
+    {
+        float readyScale = current ? 1.15f : 1f;
+        float hoverScale = 1f + 0.11f * slot.HoverAmount;
+        RectTransform icon = slot.Cartridge.rectTransform;
+        icon.localScale = Vector3.Lerp(icon.localScale, Vector3.one * readyScale * hoverScale, blend);
+
+        float baseHeight = spent ? -4f : 0f;
+        if (current)
+        {
+            baseHeight = 7f;
+        }
+        Vector2 position = Vector2.up * (baseHeight + 6f * slot.HoverAmount);
+        icon.anchoredPosition = Vector2.Lerp(icon.anchoredPosition, position, blend);
+
+        Color tint = current ? Color.white : IdleTint;
+        if (spent)
+        {
+            tint = SpentTint;
+        }
+        slot.Cartridge.color = Color.Lerp(slot.Cartridge.color, tint, blend);
+
+        RectTransform badge = (RectTransform)slot.RarityBadge.transform;
+        float badgeHeight = _slotHeight * (0.25f + 0.28f * slot.HoverAmount) + baseHeight * 0.65f;
+        badge.anchoredPosition = Vector2.up * badgeHeight;
+        // Hide the last edge of the frame even on cartridges with a narrow casing.
+        float conceal = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.2f, 0.95f, slot.HoverAmount));
+        slot.RarityBadge.alpha = (spent ? 0.5f : 1f) * (1f - conceal);
     }
 
     private void SetHover(int index, bool entered)
@@ -255,6 +285,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
             foreach (Slot slot in _slots)
             {
                 slot.PulseUntil = 0f;
+                slot.HoverAmount = 0f;
             }
         }
     }

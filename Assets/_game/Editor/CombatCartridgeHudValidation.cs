@@ -12,6 +12,9 @@ public static class CombatCartridgeHudValidation
     private static BulletContainer _drum;
     private static RectTransform _effects;
     private static float _elapsedSinceShot;
+    private static float _layoutStarted;
+    private static float _restingBadgeY;
+    private static float _restingIconScale;
     private static int _step;
     private static double _deadline;
     private static bool _lastOptionsEnabled;
@@ -52,15 +55,18 @@ public static class CombatCartridgeHudValidation
                     ConfigureDrum(run);
                     break;
                 case 1:
-                    CheckHoverAndSpend();
+                    CheckIdleAndHover();
                     break;
                 case 2:
-                    CheckSpentAndReload(run);
+                    CheckHoverAndSpend();
                     break;
                 case 3:
-                    CheckTransfer();
+                    CheckSpentAndReload(run);
                     break;
                 case 4:
+                    CheckTransfer();
+                    break;
+                case 5:
                     CheckIntermission(run);
                     break;
             }
@@ -93,17 +99,52 @@ public static class CombatCartridgeHudValidation
             Trigger = AmmoTrigger.ReloadPrevious,
             Properties = new AmmoProperties { Pierce = 1 }
         };
+        _drum.Cartridges[0].Rarity = BulletRarity.Rare;
+        _drum.Cartridges[1].Rarity = BulletRarity.Epic;
+        _drum.Cartridges[2].Rarity = BulletRarity.Legendary;
         _drum.Rebuild();
-        Socket(0).GetComponent<UpgradeSlotHover>().OnPointerEnter(null);
+        _layoutStarted = Time.unscaledTime;
         _step = 1;
+    }
+
+    private static void CheckIdleAndHover()
+    {
+        if (Time.unscaledTime - _layoutStarted < 0.25f)
+        {
+            return;
+        }
+
+        Canvas canvas = _hud.GetComponentInParent<Canvas>();
+        RectTransform root = (RectTransform)_hud.transform;
+        Rect canvasRect = ((RectTransform)canvas.transform).rect;
+        Require(Mathf.Abs(root.rect.width / canvasRect.width - 0.25f) < 0.01f, "Cartridge spacing did not shrink");
+        float oldHeight = Mathf.Min(canvasRect.width * 0.305f / 6f / 0.75f, canvasRect.height * 0.16f);
+        Require(Mathf.Abs(Icon(0).rectTransform.rect.height / oldHeight - 1.3f) < 0.02f, "Cartridge size did not grow by 30%");
+        Require(Mathf.Abs(Icon(0).color.r / Icon(1).color.r - 1.1f) < 0.01f, "The current cartridge is not 10% brighter");
+        Transform badge = Badge(0).transform;
+        Image fill = badge.Find("Rarity color").GetComponent<Image>();
+        Require(fill.color == AmmoItem.RarityColor(BulletRarity.Rare) && Badge(0).alpha > 0.95f,
+            "Badge must display cartridge rarity at rest");
+        Require(badge.GetComponent<Image>().color == Color.black
+            && fill.rectTransform.offsetMin == Vector2.one && fill.rectTransform.offsetMax == new Vector2(-1, 0),
+            "Badge must have a black border on three sides");
+        _restingBadgeY = ((RectTransform)badge).anchoredPosition.y;
+        _restingIconScale = Icon(0).transform.localScale.x;
+        Capture("idle");
+        Socket(0).GetComponent<UpgradeSlotHover>().OnPointerEnter(null);
+        _layoutStarted = Time.unscaledTime;
+        _step = 2;
     }
 
     private static void CheckHoverAndSpend()
     {
-        Canvas canvas = _hud.GetComponentInParent<Canvas>();
-        RectTransform root = (RectTransform)_hud.transform;
-        float width = ((RectTransform)canvas.transform).rect.width;
-        Require(Mathf.Abs(root.rect.width / width - 0.305f) < 0.01f, "HUD width is not 30% of the screen");
+        if (Time.unscaledTime - _layoutStarted < 0.25f)
+        {
+            return;
+        }
+        Require(Icon(0).transform.localScale.x > 1.08f * _restingIconScale, "Hover did not enlarge the cartridge");
+        Require(((RectTransform)Badge(0).transform).anchoredPosition.y > _restingBadgeY + 10f
+            && Badge(0).alpha < 0.05f, "Rarity badge did not hide upward on hover");
         Require(_hud.GetComponentsInChildren<UpgradeSlotHover>().Length == 6, "Expected six cartridges");
         Require(Icon(0).texture is RenderTexture && Icon(0).texture == Icon(2).texture,
             "The HUD must reuse the prefab-rendered icon per archetype");
@@ -114,7 +155,7 @@ public static class CombatCartridgeHudValidation
         Socket(0).GetComponent<UpgradeSlotHover>().OnPointerExit(null);
         Require(_drum.BeginShot(out int index) && index == 0, "Could not spend first cartridge");
         _elapsedSinceShot = Time.unscaledTime;
-        _step = 2;
+        _step = 3;
     }
 
     private static void CheckSpentAndReload(RunDirector run)
@@ -126,8 +167,10 @@ public static class CombatCartridgeHudValidation
 
         Require(Icon(0).color.a < 0.55f && Icon(1).transform.localScale.x > 1.1f, "Spent/current cartridges look the same");
         Require(!IsLit(2) && !_hud.GetComponent<StackedUpgradeTooltip>().IsVisible, "Hover state was not cleared");
+        Require(Badge(0).alpha > 0.45f, "Rarity badge did not return after hover");
+        Capture("spent");
         run.StartCoroutine(_drum.Reload());
-        _step = 3;
+        _step = 4;
     }
 
     private static void CheckTransfer()
@@ -143,7 +186,7 @@ public static class CombatCartridgeHudValidation
             "Reload arc must follow the actual repeat and grant calculation");
         Require(_drum.Profiles[5].Properties.Pierce == 2, "Socket trigger and repeated grant did not apply");
         Capture("transfer");
-        _step = 4;
+        _step = 5;
     }
 
     private static void CheckIntermission(RunDirector run)
@@ -168,7 +211,8 @@ public static class CombatCartridgeHudValidation
         UpgradeSlotHover source = GameObject.Find("Upgrade slot 1").GetComponent<UpgradeSlotHover>();
         source.OnPointerEnter(null);
         RawImage destination = GameObject.Find("Upgrade slot 2").transform.Find("Trigger destination").GetComponent<RawImage>();
-        Require(destination.enabled, "Bandolier did not highlight the target");
+        Require(destination.enabled && Mathf.Approximately(destination.color.a, 0.31f),
+            "Bandolier did not highlight the target at half intensity");
         Canvas canvas = _hud.GetComponentInParent<Canvas>();
         RectTransform canvasRect = (RectTransform)canvas.transform;
         TooltipView[] views = canvas.GetComponentsInChildren<TooltipView>();
@@ -195,9 +239,15 @@ public static class CombatCartridgeHudValidation
         return Socket(index).Find("Cartridge visual").GetComponent<RawImage>();
     }
 
+    private static CanvasGroup Badge(int index)
+    {
+        return Socket(index).Find("Rarity badge").GetComponent<CanvasGroup>();
+    }
+
     private static bool IsLit(int index)
     {
-        return Socket(index).Find("Chamber marker").GetComponent<Image>().color.g > 0.9f;
+        RawImage halo = Socket(index).Find("Cartridge highlight").GetComponent<RawImage>();
+        return halo.enabled && halo.color.g > 0.9f;
     }
 
     private static void Capture(string name)
@@ -230,7 +280,7 @@ public static class CombatCartridgeHudValidation
             RenderTexture.active = target;
             pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             pixels.Apply();
-            const string artifacts = ".utmp/Artifacts/combat-cartridge-hud-review";
+            const string artifacts = ".utmp/Artifacts/combat-cartridge-hud-compact";
             Directory.CreateDirectory(artifacts);
             File.WriteAllBytes(artifacts + "/" + name + ".png", pixels.EncodeToPNG());
         }
