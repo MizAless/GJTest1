@@ -87,7 +87,6 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         // Draw the badge first so it slides under the opaque pixels of the cartridge.
         Vector2 badgeAnchor = new Vector2(0.5f, 0f);
         Image border = Decoration(column, "Rarity badge", badgeAnchor, badgeAnchor);
-        border.rectTransform.sizeDelta = new Vector2(15f, 5f);
         border.color = Color.black;
         CanvasGroup badge = border.gameObject.AddComponent<CanvasGroup>();
         badge.blocksRaycasts = false;
@@ -125,6 +124,8 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         foreach (Slot slot in _slots)
         {
             slot.Cartridge.rectTransform.sizeDelta = new Vector2(iconHeight * CartridgeIconCache.AspectRatio, iconHeight);
+            RectTransform badge = (RectTransform)slot.RarityBadge.transform;
+            badge.sizeDelta = new Vector2(iconHeight * 0.18f, 6f);
         }
     }
 
@@ -194,7 +195,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         slot.Cartridge.color = Color.Lerp(slot.Cartridge.color, tint, blend);
 
         RectTransform badge = (RectTransform)slot.RarityBadge.transform;
-        float badgeHeight = _slotHeight * (0.25f + 0.28f * slot.HoverAmount) + baseHeight * 0.65f;
+        float badgeHeight = _slotHeight * Mathf.Lerp(0.20f, 0.53f, slot.HoverAmount) + baseHeight * 0.65f;
         badge.anchoredPosition = Vector2.up * badgeHeight;
         // Hide the last edge of the frame even on cartridges with a narrow casing.
         float conceal = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.2f, 0.95f, slot.HoverAmount));
