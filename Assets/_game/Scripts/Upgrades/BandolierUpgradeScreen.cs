@@ -89,7 +89,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
             _slots[index].anchorMin = _slots[index].anchorMax = new Vector2(0.5f, 0.5f);
             _triggerHighlights[index] = CartridgeUiGlow.Add(button.transform, "Trigger destination");
             Color highlight = CartridgeUiGlow.TriggerColor;
-            highlight.a = 0.62f;
+            highlight.a = 0.31f;
             _triggerHighlights[index].color = highlight;
             _triggerHighlights[index].enabled = false;
             button.gameObject.AddComponent<UpgradeSlotHover>().Initialize(run, _tooltips, slot, HoverSlot);
