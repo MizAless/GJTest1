@@ -139,6 +139,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
             {
                 slot.Rarity = item.Rarity;
                 slot.RarityFill.color = AmmoItem.RarityColor(item.Rarity);
+                slot.RarityBadge.gameObject.SetActive(item.Rarity != BulletRarity.Common);
             }
         }
     }

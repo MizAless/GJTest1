@@ -676,3 +676,7 @@ Unity 2022.3: COMBAT_CARTRIDGE_HUD_VALIDATION_PASSED в combat-cartridge-hud-rev
 CombatCartridgeHudValidation.Run прошла. Проверены размеры, цвет и рамка,
 подъём и возврат полоски, яркость, израсходованные патроны, дуги перезарядки
 и половинная яркость патронташа. Кадры: .utmp/Artifacts/combat-cartridge-hud-compact.
+
+## Полоска редкости в бою
+
+Обычные патроны без полоски редкости. У редких, эпических и легендарных полоска сохраняется.
