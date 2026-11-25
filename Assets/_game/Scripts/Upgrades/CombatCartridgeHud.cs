@@ -10,6 +10,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     private const float ReloadArcFraction = 0.66f;
     private const float TailFadeStart = 0.1f;
     private const float PulseSeconds = 0.32f;
+    private const float ReloadFlashSeconds = 0.24f;
     private const float HudWidthFraction = 0.25f;
     private const float IconToSlotWidth = 1.58f;
     private const float IconHeightLimit = 0.208f;
@@ -53,6 +54,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     private float _slotHeight;
     private int _shownUsed;
     private float _rotationElapsed;
+    private float _reloadFlashStarted = float.NegativeInfinity;
 
     public static CombatCartridgeHud Create(RunDirector run, Canvas canvas)
     {
@@ -83,6 +85,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         _drum.CombatTransferred += OnTransfer;
         _drum.ReloadTransferred += OnReloadTransfer;
         _drum.Reloaded += ResetRotation;
+        _drum.ReloadFinished += StartReloadFlash;
         RefreshIcons();
         UpdateLayout();
         UpdateSlots();
@@ -179,6 +182,9 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     {
         float now = Time.unscaledTime;
         float blend = 1f - Mathf.Exp(-22f * Time.unscaledDeltaTime);
+        float reloadVisibility = DOVirtual.EasedValue(0f, 1f, _drum.ReloadProgress, Ease.OutCubic);
+        float flashProgress = (now - _reloadFlashStarted) / ReloadFlashSeconds;
+        float flash = flashProgress >= 0f && flashProgress < 1f ? 0.48f * Mathf.Sin(Mathf.PI * flashProgress) : 0f;
         for (int index = 0; index < _slots.Length; index++)
         {
             Slot slot = _slots[index];
@@ -186,7 +192,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
             bool current = index == _drum.Used && !_drum.IsReloading;
             CartridgeUiGlow.FadeTrigger(slot.TriggerHighlight, _targets.Contains(index), Time.unscaledDeltaTime);
             slot.HoverAmount = Mathf.Lerp(slot.HoverAmount, _hovered == index ? 1f : 0f, blend);
-            UpdateCartridge(slot, spent, current, blend);
+            UpdateCartridge(slot, spent, current, reloadVisibility, blend);
 
             float pulse = Mathf.Clamp01((slot.PulseUntil - now) / PulseSeconds);
             Color glow = ReadyGold;
@@ -195,13 +201,27 @@ public sealed class CombatCartridgeHud : MonoBehaviour
             {
                 glow = Color.Lerp(glow, slot.PulseColor, pulse);
             }
+            if (flash > 0f)
+            {
+                float alpha = Mathf.Lerp(glow.a, 1f, flash);
+                glow = Color.Lerp(glow, ReadyGold, flash);
+                glow.a = alpha;
+            }
             slot.Halo.color = glow;
             slot.Halo.enabled = glow.a > 0f;
             slot.Halo.transform.localScale = Vector3.one * (1f + pulse * 0.22f);
         }
     }
 
-    private void UpdateCartridge(Slot slot, bool spent, bool current, float blend)
+    private void StartReloadFlash()
+    {
+        if (isActiveAndEnabled)
+        {
+            _reloadFlashStarted = Time.unscaledTime;
+        }
+    }
+
+    private void UpdateCartridge(Slot slot, bool spent, bool current, float reloadVisibility, float blend)
     {
         float readyScale = current ? 1.15f : 1f;
         float hoverScale = 1f + 0.11f * slot.HoverAmount;
@@ -219,16 +239,21 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         Color tint = current ? Color.white : IdleTint;
         if (spent)
         {
-            tint = SpentTint;
+            tint = Color.Lerp(SpentTint, IdleTint, reloadVisibility);
         }
-        slot.Cartridge.color = Color.Lerp(slot.Cartridge.color, tint, blend);
+        Color rendered = Color.Lerp(slot.Cartridge.color, tint, blend);
+        if (_drum.IsReloading)
+        {
+            rendered.a = Mathf.Max(rendered.a, tint.a);
+        }
+        slot.Cartridge.color = rendered;
 
         RectTransform badge = (RectTransform)slot.RarityBadge.transform;
         float badgeHeight = _slotHeight * Mathf.Lerp(0.20f, 0.53f, slot.HoverAmount) + baseHeight * 0.65f;
         badge.anchoredPosition = Vector2.up * badgeHeight;
         // Hide the last edge of the frame even on cartridges with a narrow casing.
         float conceal = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.2f, 0.95f, slot.HoverAmount));
-        slot.RarityBadge.alpha = (spent ? 0.5f : 1f) * (1f - conceal);
+        slot.RarityBadge.alpha = (spent ? Mathf.Lerp(0.5f, 1f, reloadVisibility) : 1f) * (1f - conceal);
     }
 
     private void SetHover(int index, bool entered)
@@ -380,6 +405,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     private void OnDisable()
     {
         DOTween.Kill(this);
+        _reloadFlashStarted = float.NegativeInfinity;
         _targets.Clear();
         _hovered = -1;
         if (_tooltips != null)
@@ -408,6 +434,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
             _drum.CombatTransferred -= OnTransfer;
             _drum.ReloadTransferred -= OnReloadTransfer;
             _drum.Reloaded -= ResetRotation;
+            _drum.ReloadFinished -= StartReloadFlash;
         }
         _icons.Dispose();
     }

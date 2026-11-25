@@ -22,6 +22,8 @@ public static class CombatCartridgeHudValidation
     private static float _ejectionStartY;
     private static RectTransform _ejections;
     private static bool _sawReloadArc;
+    private static bool _sawReloadFade;
+    private static int _reloadClicks;
     private static float _reloadStarted;
     private static readonly List<Vector2Int> ReloadActions = new List<Vector2Int>();
     private static int _bandolierFadePhase;
@@ -76,6 +78,9 @@ public static class CombatCartridgeHudValidation
                     CheckTransfer();
                     break;
                 case 5:
+                    CheckReloadFlash();
+                    break;
+                case 6:
                     CheckIntermission(run);
                     break;
             }
@@ -204,11 +209,20 @@ public static class CombatCartridgeHudValidation
         Capture("spent");
         _reloadStarted = Time.time;
         _drum.ReloadTransferred += RecordReloadAction;
+        GameAudio.Played += RecordAudio;
         run.StartCoroutine(_drum.Reload());
         Require(_drum.IsReloading && ReloadActions.Count == 1
             && _drum.Profiles[1].Properties.Burst == 1 && _drum.Profiles[2].Properties.Burst == 0,
             "Reload must start with the first grant, then wait for the next step");
         _step = 4;
+    }
+
+    private static void RecordAudio(SoundCue cue)
+    {
+        if (cue == SoundCue.ReloadClose)
+        {
+            _reloadClicks++;
+        }
     }
 
     private static void RecordReloadAction(int source, int target, float time)
@@ -224,6 +238,9 @@ public static class CombatCartridgeHudValidation
     {
         if (_drum.IsReloading)
         {
+            Require(_reloadClicks == 0, "The closing click played before reload finished");
+            float alpha = Icon(0).color.a;
+            _sawReloadFade |= alpha > 0.58f && alpha < 0.98f;
             if (!_sawReloadArc && _effects.GetComponentsInChildren<RawImage>().Any(image => image.name == "Comet core"))
             {
                 _sawReloadArc = true;
@@ -235,6 +252,9 @@ public static class CombatCartridgeHudValidation
         Require(_ejections.GetComponentsInChildren<RawImage>(true).Length == 0,
             "The ejected cartridge did not leave the screen and clean up");
         _drum.ReloadTransferred -= RecordReloadAction;
+        GameAudio.Played -= RecordAudio;
+        Require(_sawReloadFade && _reloadClicks == 1,
+            "Expected a gradual opacity recovery and exactly one closing click");
         Require(_sawReloadArc && Time.time - _reloadStarted >= 1f, "Triggers did not animate during the reload");
         Vector2Int[] expected =
         {
@@ -247,6 +267,21 @@ public static class CombatCartridgeHudValidation
         Require(_drum.Profiles[5].Properties.Pierce == 2, "Socket trigger and repeated grant did not apply");
         Require(Mathf.Approximately(((RectTransform)Socket(0)).anchorMin.x, 0f), "Reload did not reset the visible row");
         _step = 5;
+    }
+
+    private static void CheckReloadFlash()
+    {
+        RawImage unusedHalo = Socket(4).Find("Cartridge motion/Cartridge highlight").GetComponent<RawImage>();
+        if (!unusedHalo.enabled)
+        {
+            return;
+        }
+
+        Require(Enumerable.Range(0, _drum.MaxBullets).All(index =>
+            Socket(index).Find("Cartridge motion/Cartridge highlight").GetComponent<RawImage>().enabled),
+            "Reload completion did not flash every cartridge");
+        Capture("reload-finish");
+        _step = 6;
     }
 
     private static void CheckIntermission(RunDirector run)
@@ -358,7 +393,7 @@ public static class CombatCartridgeHudValidation
             RenderTexture.active = target;
             pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             pixels.Apply();
-            const string artifacts = ".utmp/Artifacts/combat-cartridge-hud-ejection";
+            const string artifacts = ".utmp/Artifacts/combat-cartridge-reload-finish";
             Directory.CreateDirectory(artifacts);
             File.WriteAllBytes(artifacts + "/" + name + ".png", pixels.EncodeToPNG());
         }

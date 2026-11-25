@@ -4,7 +4,7 @@ using UnityEngine;
 public enum SoundCue
 {
     Shot, Explosion, BandolierOpen, Swap, Select, EnemyHit, EnemyPain, EnemyDeath,
-    Ricochet, HeroImpact, HeroPain, HeroDeath, WaveWin, GameWin, Defeat, Reload
+    Ricochet, HeroImpact, HeroPain, HeroDeath, WaveWin, GameWin, Defeat, Reload, ReloadClose
 }
 
 public enum SoundBus { Combat, Foley, Interface, Voice, Results }

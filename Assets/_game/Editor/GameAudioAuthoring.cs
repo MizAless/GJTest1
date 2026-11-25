@@ -56,14 +56,15 @@ public static class GameAudioAuthoring
             Sound(SoundCue.WaveWin, "WaveWin", SoundBus.Results, 0.55f, 1, 1, 0.5f, 1, 25),
             Sound(SoundCue.GameWin, "GameWin", SoundBus.Results, 0.60f, 1, 1, 1, 1, 5),
             Sound(SoundCue.Defeat, "Defeat", SoundBus.Results, 0.55f, 1, 1, 1, 1, 5),
-            Sound(SoundCue.Reload, "Reload", SoundBus.Foley, 0.32f, 0.98f, 1.02f, 0.4f, 1, 80)
+            Sound(SoundCue.Reload, "Reload", SoundBus.Foley, 0.32f, 0.98f, 1.02f, 0.4f, 1, 80),
+            Sound(SoundCue.ReloadClose, "ReloadClose", SoundBus.Foley, 0.36f, 0.98f, 1.02f, 0.08f, 1, 70, 0.035f)
         };
         EditorUtility.SetDirty(bank);
         AssetDatabase.SaveAssets();
     }
 
     private static SoundDefinition Sound(SoundCue cue, string prefix, SoundBus bus, float volume,
-        float minPitch, float maxPitch, float interval, int voices, int priority)
+        float minPitch, float maxPitch, float interval, int voices, int priority, float volumeVariation = 0.06f)
     {
         AudioClip[] clips = Directory.GetFiles(ClipsPath, prefix + "_*.wav").OrderBy(path => path)
             .Select(path => AssetDatabase.LoadAssetAtPath<AudioClip>(path.Replace('\\', '/'))).ToArray();
@@ -74,7 +75,7 @@ public static class GameAudioAuthoring
 
         return new SoundDefinition
         {
-            Cue = cue, Clips = clips, Bus = bus, Volume = volume,
+            Cue = cue, Clips = clips, Bus = bus, Volume = volume, VolumeVariation = volumeVariation,
             Pitch = new Vector2(minPitch, maxPitch), MinimumInterval = interval,
             MaximumVoices = voices, Priority = priority
         };

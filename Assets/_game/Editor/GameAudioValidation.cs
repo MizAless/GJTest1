@@ -171,7 +171,7 @@ public static class GameAudioValidation
                     Assert(Count(SoundCue.WaveWin) >= 4 && Count(SoundCue.GameWin) == 1, "Wave/game victory hooks missing.");
                     Assert(!run.Defeated, "Victory run was also defeated.");
                     Directory.CreateDirectory("Artifacts");
-                    File.WriteAllText("Artifacts/audio-validation.txt", "PASS: 16 cue definitions; finite PCM with headroom; real shot/hit/ricochet/explosion/death; contact damage; invulnerability; one defeat; paused UI audio; animation cue; fixed pool/rate limits; gameplay RNG unchanged; 5 waves and final victory.\n"
+                    File.WriteAllText("Artifacts/audio-validation.txt", "PASS: complete cue definitions; finite PCM with headroom; real shot/hit/ricochet/explosion/death; contact damage; invulnerability; one defeat; paused UI audio; animation cue; fixed pool/rate limits; gameplay RNG unchanged; 5 waves and final victory.\n"
                         + string.Join("\n", Counts.Select(pair => pair.Key + ": " + pair.Value)));
                     Debug.Log("GAME_AUDIO_VALIDATION_PASSED");
                     EditorApplication.update -= Tick;

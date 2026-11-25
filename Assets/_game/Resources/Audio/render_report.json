@@ -253,9 +253,15 @@
   },
   {
     "name": "Reload_1",
-    "seconds": 0.93,
+    "seconds": 0.78,
     "peak_dbfs": -5.19,
-    "rms_dbfs": -31.36
+    "rms_dbfs": -30.83
+  },
+  {
+    "name": "ReloadClose_1",
+    "seconds": 0.085,
+    "peak_dbfs": -5.19,
+    "rms_dbfs": -24.27
   },
   {
     "name": "WaveWin_1",

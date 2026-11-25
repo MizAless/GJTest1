@@ -11,6 +11,7 @@ import shutil
 import numpy as np
 import soundfile as sf
 from scipy import signal
+from render_reload_click import render_click
 
 ROOT = Path(__file__).resolve().parents[2]
 INPUT = ROOT / '.utmp/audio-source'
@@ -160,8 +161,9 @@ def main():
         click = trim(source('interface', f'select_{index + 1:03}.ogg'), 0.14)
         write(f'Select_{index + 1}', mix((0, low(click, 4000), 0.5), (0, low(swishes[index % len(swishes)], 3000), 0.25)), 0.5)
     latch = trim(source('rpg', 'metalLatch.ogg'), 0.22)
-    click = trim(source('rpg', 'metalClick.ogg'), 0.15)
-    write('Reload_1', mix((0, latch, 0.7), (0.17, low(coins, 3500), 0.4), (0.78, click, 0.9)), 0.55)
+    reload = mix((0, latch, 0.7), (0.17, low(coins, 3500), 0.4))
+    write('Reload_1', reload[:round(0.78 * RATE)], 0.55)
+    report.append(render_click(OUTPUT / 'ReloadClose_1.wav'))
 
     # Short original tonal stingers, with sampled body rather than an arcade voice announcer.
     wave = mix((0, bell(392, 0.45), 0.45), (0.12, bell(493.88, 0.5), 0.42),

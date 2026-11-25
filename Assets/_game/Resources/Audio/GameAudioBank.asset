@@ -205,3 +205,13 @@ MonoBehaviour:
     MinimumInterval: 0.4
     MaximumVoices: 1
     Priority: 80
+  - Cue: 16
+    Bus: 1
+    Clips:
+    - {fileID: 8300000, guid: e877df811b104ec6b359f1e974952680, type: 3}
+    Volume: 0.36
+    Pitch: {x: 0.98, y: 1.02}
+    VolumeVariation: 0.035
+    MinimumInterval: 0.08
+    MaximumVoices: 1
+    Priority: 70

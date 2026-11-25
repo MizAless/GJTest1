@@ -11,11 +11,15 @@ public class BulletContainer : MonoBehaviour
     public int Used { get; private set; }
     public int BulletsRemaining => MaxBullets - Used;
     public bool IsReloading { get; private set; }
+    public float ReloadProgress => IsReloading
+        ? Mathf.Clamp01((Time.time - _reloadStartedAt) / Mathf.Max(_activeReloadDuration, 0.001f))
+        : 0f;
     public AmmoItem[] Cartridges { get; private set; }
     public AmmoItem[] Sockets { get; private set; }
     public CombatProfile[] Profiles { get; private set; }
     public event Action Shooted;
     public event Action Reloaded;
+    public event Action ReloadFinished;
     public event Action<int,int> Transferred;
     public event Action<int, int> CombatTransferred;
     public event Action<int, int, float> ReloadTransferred;
@@ -41,6 +45,8 @@ public class BulletContainer : MonoBehaviour
 
     private readonly List<RuntimeGrant> _runtimeGrants = new List<RuntimeGrant>();
     private bool _silentRefresh;
+    private float _reloadStartedAt;
+    private float _activeReloadDuration;
     public bool Initialized => Cartridges != null;
     public void Init()
     {
@@ -264,10 +270,12 @@ public class BulletContainer : MonoBehaviour
             yield break;
         }
 
-        IsReloading = true;
-        GameAudio.Play(SoundCue.Reload, transform.position);
         float duration = Mathf.Max(0f, _reloadTime);
         float start = Time.time;
+        _reloadStartedAt = start;
+        _activeReloadDuration = duration;
+        IsReloading = true;
+        GameAudio.Play(SoundCue.Reload, transform.position);
         _runtimeGrants.Clear();
         BuildBaseProfiles();
         List<ReloadTransfer> transfers = new List<ReloadTransfer>(GetReloadTransfers());
@@ -299,5 +307,7 @@ public class BulletContainer : MonoBehaviour
         }
 
         Reloaded?.Invoke();
+        ReloadFinished?.Invoke();
+        GameAudio.Play(SoundCue.ReloadClose, transform.position);
     }
 }
