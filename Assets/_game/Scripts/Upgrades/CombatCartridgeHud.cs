@@ -11,8 +11,8 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     private const float TailFadeStart = 0.1f;
     private const float PulseSeconds = 0.32f;
     private const float ReloadFlashSeconds = 0.24f;
-    private const float HudWidthFraction = 0.25f;
-    private const float IconToSlotWidth = 1.58f;
+    private const float HudWidthFraction = 0.125f;
+    private const float IconWidthFraction = 0.395f;
     private const float IconHeightLimit = 0.208f;
     private const float ReadyBrightnessRatio = 1.1f;
 
@@ -144,9 +144,10 @@ public sealed class CombatCartridgeHud : MonoBehaviour
 
     private void UpdateLayout()
     {
-        float cellWidth = _rect.rect.width / _slots.Length;
-        float iconHeight = Mathf.Min(cellWidth * IconToSlotWidth / CartridgeIconCache.AspectRatio,
-            _canvasRect.rect.height * IconHeightLimit);
+        // The row controls spacing, while icon size stays tied to the screen.
+        Rect screen = _canvasRect.rect;
+        float iconWidth = screen.width * IconWidthFraction / _slots.Length;
+        float iconHeight = Mathf.Min(iconWidth / CartridgeIconCache.AspectRatio, screen.height * IconHeightLimit);
         if (Mathf.Approximately(iconHeight, _slotHeight))
         {
             return;

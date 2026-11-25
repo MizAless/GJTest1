@@ -31,7 +31,7 @@ UI подключён к существующему RunUI.ShowReward/HideReward.
 
 ## Барабан в бою
 
-CombatCartridgeHud выводит плотный ряд патронов справа снизу на 25% ширины
+CombatCartridgeHud выводит плотный ряд патронов справа снизу на 12,5% ширины
 канвы. Визуалы примерно на 30% крупнее первой версии HUD. CartridgeIconCache
 рендерит четырёхмешевый CartridgeVisual и кеширует картинку по VisualIndex.
 Под патроном цвет редкости с чёрной рамкой по бокам и снизу. При наведении
@@ -60,4 +60,4 @@ CombatTransferred сообщает о передаче при выстреле. 
 крафта не запускает анимацию. При скрытии HUD незавершённые анимации отменяются.
 
 Play Mode проверка и кадры: CombatCartridgeHudValidation.Run,
-.utmp/Artifacts/combat-cartridge-reload-finish.
+.utmp/Artifacts/combat-cartridge-hud-close-spacing.

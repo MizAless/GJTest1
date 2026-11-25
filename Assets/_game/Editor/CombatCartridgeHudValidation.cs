@@ -132,7 +132,7 @@ public static class CombatCartridgeHudValidation
         Canvas canvas = _hud.GetComponentInParent<Canvas>();
         RectTransform root = (RectTransform)_hud.transform;
         Rect canvasRect = ((RectTransform)canvas.transform).rect;
-        Require(Mathf.Abs(root.rect.width / canvasRect.width - 0.25f) < 0.01f, "Cartridge spacing did not shrink");
+        Require(Mathf.Abs(root.rect.width / canvasRect.width - 0.125f) < 0.005f, "Cartridge pitch was not halved");
         float oldHeight = Mathf.Min(canvasRect.width * 0.305f / 6f / 0.75f, canvasRect.height * 0.16f);
         Require(Mathf.Abs(Icon(0).rectTransform.rect.height / oldHeight - 1.3f) < 0.02f, "Cartridge size did not grow by 30%");
         Require(Mathf.Abs(Icon(0).color.r / Icon(1).color.r - 1.1f) < 0.01f, "The current cartridge is not 10% brighter");
@@ -393,7 +393,7 @@ public static class CombatCartridgeHudValidation
             RenderTexture.active = target;
             pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             pixels.Apply();
-            const string artifacts = ".utmp/Artifacts/combat-cartridge-reload-finish";
+            const string artifacts = ".utmp/Artifacts/combat-cartridge-hud-close-spacing";
             Directory.CreateDirectory(artifacts);
             File.WriteAllBytes(artifacts + "/" + name + ".png", pixels.EncodeToPNG());
         }
