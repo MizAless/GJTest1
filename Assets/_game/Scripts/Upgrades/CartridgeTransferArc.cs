@@ -6,10 +6,9 @@ using UnityEngine.UI;
 internal static class CartridgeTransferArc
 {
     private const int TailLength = 6;
-    private const float TravelTime = 0.38f;
 
     public static void Play(RectTransform parent, RectTransform source, RectTransform target,
-        Color color, float delay, object owner, Action onLaunch, Action onArrival)
+        Color color, float duration, bool unscaledTime, object owner, Action onLaunch, Action onArrival)
     {
         RectTransform root = new GameObject("Trigger transfer", typeof(RectTransform)).GetComponent<RectTransform>();
         root.SetParent(parent, false);
@@ -31,10 +30,9 @@ internal static class CartridgeTransferArc
         glint.raycastTarget = false;
         root.gameObject.SetActive(false);
 
-        DOVirtual.Float(0, 1, TravelTime, progress => Draw(progress, source, target, root, halo, core, glint, tail, color))
+        DOVirtual.Float(0, 1, duration, progress => Draw(progress, source, target, root, halo, core, glint, tail, color))
             .SetEase(Ease.Linear)
-            .SetDelay(delay)
-            .SetUpdate(true)
+            .SetUpdate(unscaledTime)
             .SetTarget(owner)
             .OnStart(() =>
             {
@@ -64,7 +62,7 @@ internal static class CartridgeTransferArc
         Place(core, position, 17f, Color.Lerp(color, Color.white, 0.8f), 1f);
         for (int index = 0; index < tail.Length; index++)
         {
-            float time = progress - (index + 1) * 0.027f;
+            float time = progress - (index + 1) * 0.038f;
             float weight = 1f - (float)index / tail.Length;
             Vector2 trailPosition = PointOnArc(start, end, height, Mathf.Max(0f, time));
             Place(tail[index], trailPosition, 9f + 13f * weight, color, time >= 0f ? weight * 0.72f : 0f);

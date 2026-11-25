@@ -18,6 +18,21 @@ public class BulletContainer : MonoBehaviour
     public event Action Reloaded;
     public event Action<int,int> Transferred;
     public event Action<int, int> CombatTransferred;
+    public event Action<int, int, float> ReloadTransferred;
+
+    private readonly struct ReloadTransfer
+    {
+        public readonly int Source;
+        public readonly int Target;
+        public readonly AmmoItem Layer;
+
+        public ReloadTransfer(int source, int target, AmmoItem layer)
+        {
+            Source = source;
+            Target = target;
+            Layer = layer;
+        }
+    }
     private sealed class RuntimeGrant
     {
         public int Target;
@@ -25,7 +40,6 @@ public class BulletContainer : MonoBehaviour
     }
 
     private readonly List<RuntimeGrant> _runtimeGrants = new List<RuntimeGrant>();
-    private bool _buildingProfiles;
     private bool _silentRefresh;
     public bool Initialized => Cartridges != null;
     public void Init()
@@ -80,10 +94,7 @@ public class BulletContainer : MonoBehaviour
     public void Grant(int source, int target, AmmoItem layer)
     {
         Profiles[target].Apply(layer.Properties);
-        if (!_buildingProfiles)
-        {
-            _runtimeGrants.Add(new RuntimeGrant { Target = target, Properties = layer.Properties.Copy() });
-        }
+        _runtimeGrants.Add(new RuntimeGrant { Target = target, Properties = layer.Properties.Copy() });
         NotifyTransfer(source, target);
     }
 
@@ -95,10 +106,7 @@ public class BulletContainer : MonoBehaviour
         }
 
         Transferred?.Invoke(source, target);
-        if (!_buildingProfiles || IsReloading)
-        {
-            CombatTransferred?.Invoke(source, target);
-        }
+        CombatTransferred?.Invoke(source, target);
     }
 
     public void GetTriggerTargets(int source, ISet<int> targets)
@@ -174,18 +182,14 @@ public class BulletContainer : MonoBehaviour
 
     private void BuildProfiles()
     {
-        _buildingProfiles = true;
-        try
+        BuildBaseProfiles();
+        foreach (ReloadTransfer transfer in GetReloadTransfers())
         {
-            CalculateEquipmentProfiles();
-        }
-        finally
-        {
-            _buildingProfiles = false;
+            ApplyReloadTransfer(transfer);
         }
     }
 
-    private void CalculateEquipmentProfiles()
+    private void BuildBaseProfiles()
     {
         Profiles = new CombatProfile[MaxBullets];
         for (int slot = 0; slot < MaxBullets; slot++)
@@ -199,6 +203,10 @@ public class BulletContainer : MonoBehaviour
                 }
             }
         }
+    }
+
+    private IEnumerable<ReloadTransfer> GetReloadTransfers()
+    {
         for (int slot = 0; slot < MaxBullets; slot++)
         {
             foreach (AmmoItem layer in Layers(slot))
@@ -211,31 +219,38 @@ public class BulletContainer : MonoBehaviour
                     {
                         if (!announcedRepeat)
                         {
-                            NotifyTransfer(slot, previous);
+                            yield return new ReloadTransfer(slot, previous, null);
                             announcedRepeat = true;
                         }
-                        ApplyReloadTrigger(previous, original);
+                        foreach (int target in Destinations(previous, original.Trigger))
+                        {
+                            yield return new ReloadTransfer(previous, target, original);
+                        }
                     }
                 }
-                else
+                else if (IsReloadGrant(layer.Trigger))
                 {
-                    ApplyReloadTrigger(slot, layer);
+                    foreach (int target in Destinations(slot, layer.Trigger))
+                    {
+                        yield return new ReloadTransfer(slot, target, layer);
+                    }
                 }
             }
         }
     }
 
-    private void ApplyReloadTrigger(int source, AmmoItem layer)
+    private void ApplyReloadTransfer(ReloadTransfer transfer)
     {
-        if (!IsReloadGrant(layer.Trigger))
+        if (transfer.Layer != null)
         {
-            return;
+            Profiles[transfer.Target].Apply(transfer.Layer.Properties);
         }
-        foreach (int target in Destinations(source, layer.Trigger))
+        if (!_silentRefresh)
         {
-            Grant(source, target, layer);
+            Transferred?.Invoke(transfer.Source, transfer.Target);
         }
     }
+
     public bool BeginShot(out int slot)
     {
         slot = Used;
@@ -244,10 +259,45 @@ public class BulletContainer : MonoBehaviour
     }
     public IEnumerator Reload()
     {
-        if (IsReloading) yield break;
+        if (IsReloading)
+        {
+            yield break;
+        }
+
         IsReloading = true;
         GameAudio.Play(SoundCue.Reload, transform.position);
-        yield return new WaitForSeconds(_reloadTime);
-        Rebuild(); IsReloading = false;
+        float duration = Mathf.Max(0f, _reloadTime);
+        float start = Time.time;
+        _runtimeGrants.Clear();
+        BuildBaseProfiles();
+        List<ReloadTransfer> transfers = new List<ReloadTransfer>(GetReloadTransfers());
+
+        // All actions share one clock so frame rounding does not extend the reload.
+        try
+        {
+            for (int index = 0; index < transfers.Count; index++)
+            {
+                ReloadTransfer transfer = transfers[index];
+                float end = start + duration * (index + 1) / transfers.Count;
+                ApplyReloadTransfer(transfer);
+                ReloadTransferred?.Invoke(transfer.Source, transfer.Target, Mathf.Max(0f, end - Time.time));
+                while (Time.time < end)
+                {
+                    yield return null;
+                }
+            }
+
+            while (Time.time < start + duration)
+            {
+                yield return null;
+            }
+            Used = 0;
+        }
+        finally
+        {
+            IsReloading = false;
+        }
+
+        Reloaded?.Invoke();
     }
 }

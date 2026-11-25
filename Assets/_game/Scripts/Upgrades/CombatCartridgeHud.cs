@@ -5,7 +5,10 @@ using UnityEngine.UI;
 
 public sealed class CombatCartridgeHud : MonoBehaviour
 {
-    private const float RechargeBatchSpacing = 0.1f;
+    private const float RotationSeconds = 0.15f;
+    private const float ShotArcSeconds = 0.38f;
+    private const float ReloadArcFraction = 0.66f;
+    private const float ReturnDropFraction = 0.15f;
     private const float PulseSeconds = 0.32f;
     private const float HudWidthFraction = 0.25f;
     private const float IconToSlotWidth = 1.58f;
@@ -20,6 +23,11 @@ public sealed class CombatCartridgeHud : MonoBehaviour
 
     private sealed class Slot
     {
+        public RectTransform Column;
+        public RectTransform Motion;
+        public Tween Tilt;
+        public Tween Punch;
+        public Tween Shake;
         public RawImage Cartridge;
         public RawImage Halo;
         public RawImage TriggerHighlight;
@@ -33,7 +41,6 @@ public sealed class CombatCartridgeHud : MonoBehaviour
 
     private readonly CartridgeIconCache _icons = new CartridgeIconCache();
     private readonly HashSet<int> _targets = new HashSet<int>();
-    private readonly List<Vector2Int> _reloadTransfers = new List<Vector2Int>();
     private BulletContainer _drum;
     private StackedUpgradeTooltip _tooltips;
     private RectTransform _rect;
@@ -42,6 +49,8 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     private Slot[] _slots;
     private int _hovered = -1;
     private float _slotHeight;
+    private int _shownUsed;
+    private float _rotationElapsed;
 
     public static CombatCartridgeHud Create(RunDirector run, Canvas canvas)
     {
@@ -69,6 +78,8 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         }
         _effects = ChildRect(rect, "Trigger effects", Vector2.zero, Vector2.one);
         _drum.CombatTransferred += OnTransfer;
+        _drum.ReloadTransferred += OnReloadTransfer;
+        _drum.Reloaded += ResetRotation;
         RefreshIcons();
         UpdateLayout();
         UpdateSlots();
@@ -82,16 +93,17 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         column.gameObject.AddComponent<Image>().color = Color.clear;
         column.gameObject.AddComponent<UpgradeSlotHover>().Initialize(run, _tooltips, index, SetHover);
 
-        RawImage halo = CartridgeUiGlow.Add(column, "Cartridge highlight");
+        RectTransform motion = ChildRect(column, "Cartridge motion", Vector2.zero, Vector2.one);
+        RawImage halo = CartridgeUiGlow.Add(motion, "Cartridge highlight");
         SetAnchors(halo.rectTransform, new Vector2(-0.24f, 0.04f), new Vector2(1.24f, 1.12f));
 
-        RawImage triggerHighlight = CartridgeUiGlow.Add(column, "Trigger destination");
+        RawImage triggerHighlight = CartridgeUiGlow.Add(motion, "Trigger destination");
         SetAnchors(triggerHighlight.rectTransform, halo.rectTransform.anchorMin, halo.rectTransform.anchorMax);
         CartridgeUiGlow.FadeTrigger(triggerHighlight, false, CartridgeUiGlow.TriggerFadeSeconds);
 
         // Draw the badge first so it slides under the opaque pixels of the cartridge.
         Vector2 badgeAnchor = new Vector2(0.5f, 0f);
-        Image border = Decoration(column, "Rarity badge", badgeAnchor, badgeAnchor);
+        Image border = Decoration(motion, "Rarity badge", badgeAnchor, badgeAnchor);
         border.color = Color.black;
         CanvasGroup badge = border.gameObject.AddComponent<CanvasGroup>();
         badge.blocksRaycasts = false;
@@ -101,10 +113,12 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         fill.rectTransform.offsetMax = new Vector2(-1f, 0f);
 
         Vector2 iconAnchor = new Vector2(0.5f, 0.55f);
-        RawImage icon = ChildRect(column, "Cartridge visual", iconAnchor, iconAnchor).gameObject.AddComponent<RawImage>();
+        RawImage icon = ChildRect(motion, "Cartridge visual", iconAnchor, iconAnchor).gameObject.AddComponent<RawImage>();
         icon.raycastTarget = false;
         return new Slot
         {
+            Column = column,
+            Motion = motion,
             Cartridge = icon,
             Halo = halo,
             TriggerHighlight = triggerHighlight,
@@ -118,7 +132,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         UpdateLayout();
         RefreshIcons();
         UpdateSlots();
-        PlayReloadTransfers();
+        UpdateRotation();
     }
 
     private void UpdateLayout()
@@ -227,53 +241,127 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         }
     }
 
-    private void OnTransfer(int source, int target)
+    private void UpdateRotation()
     {
-        if (!isActiveAndEnabled || source == target)
+        if (_shownUsed >= _drum.Used)
         {
             return;
         }
 
-        if (_drum.IsReloading)
+        int ejected = _shownUsed;
+        if (_rotationElapsed == 0f)
         {
-            _reloadTransfers.Add(new Vector2Int(source, target));
+            _slots[ejected].Column.SetAsFirstSibling();
         }
-        else
+        _rotationElapsed += Time.deltaTime;
+        float progress = Mathf.Clamp01(_rotationElapsed / RotationSeconds);
+        float slide = DOVirtual.EasedValue(0f, 1f, Mathf.InverseLerp(0.12f, 0.94f, progress), Ease.InOutCubic);
+        float returnSlide = DOVirtual.EasedValue(0f, _slots.Length - 1,
+            Mathf.InverseLerp(0.2f, 0.81f, progress), Ease.InOutCubic);
+        float drop = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.2f, progress));
+        float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.81f, 1f, progress));
+
+        for (int index = 0; index < _slots.Length; index++)
         {
-            PlayTransfer(source, target, ShotTransferColor, 0f);
+            int position = _drum.Next(index - _shownUsed);
+            if (index == ejected)
+            {
+                SetColumn(_slots[index].Column, returnSlide, -_slotHeight * ReturnDropFraction * (drop - rise));
+            }
+            else
+            {
+                SetColumn(_slots[index].Column, position - slide, 0f);
+            }
+        }
+
+        if (progress >= 1f)
+        {
+            _shownUsed++;
+            _rotationElapsed = 0f;
         }
     }
 
-    private void PlayReloadTransfers()
+    private void SetColumn(RectTransform column, float position, float drop)
     {
-        float delay = 0f;
-        int previousSource = -1;
-        for (int index = 0; index < _reloadTransfers.Count; index++)
-        {
-            Vector2Int edge = _reloadTransfers[index];
-            if (edge.x != previousSource)
-            {
-                if (index > 0)
-                {
-                    delay = Mathf.Min(0.65f, delay + RechargeBatchSpacing);
-                }
-                previousSource = edge.x;
-            }
-
-            // Multiple layers may give the same recipient a boost in this step.
-            if (index == 0 || edge != _reloadTransfers[index - 1])
-            {
-                PlayTransfer(edge.x, edge.y, CartridgeUiGlow.TriggerColor, delay);
-            }
-        }
-        _reloadTransfers.Clear();
+        column.anchorMin = new Vector2(position / _slots.Length, 0f);
+        column.anchorMax = new Vector2((position + 1f) / _slots.Length, 1f);
+        column.anchoredPosition = Vector2.up * drop;
     }
 
-    private void PlayTransfer(int source, int target, Color color, float delay)
+    private void ResetRotation()
     {
-        CartridgeTransferArc.Play(_effects, _slots[source].Cartridge.rectTransform,
-            _slots[target].Cartridge.rectTransform, color, delay, this,
-            () => Pulse(source, color), () => Pulse(target, color));
+        if (_slots == null)
+        {
+            return;
+        }
+
+        _shownUsed = _drum.Used;
+        _rotationElapsed = 0f;
+        for (int index = 0; index < _slots.Length; index++)
+        {
+            SetColumn(_slots[index].Column, _drum.Next(index - _shownUsed), 0f);
+        }
+    }
+
+    private void OnTransfer(int source, int target)
+    {
+        PlayTransfer(source, target, ShotTransferColor, ShotArcSeconds, 0.22f, 0.18f, true);
+    }
+
+    private void OnReloadTransfer(int source, int target, float stepSeconds)
+    {
+        float travel = stepSeconds * ReloadArcFraction;
+        float shake = Mathf.Min(0.18f, stepSeconds - travel);
+        PlayTransfer(source, target, CartridgeUiGlow.TriggerColor, travel, Mathf.Min(stepSeconds, 0.22f), shake, false);
+    }
+
+    private void PlayTransfer(int source, int target, Color color, float duration, float punchSeconds,
+        float shakeSeconds, bool unscaledTime)
+    {
+        if (!isActiveAndEnabled || source == target || duration <= 0f)
+        {
+            return;
+        }
+
+        Slot origin = _slots[source];
+        Slot destination = _slots[target];
+        CartridgeTransferArc.Play(_effects, origin.Cartridge.rectTransform,
+            destination.Cartridge.rectTransform, color, duration, unscaledTime, this,
+            () =>
+            {
+                Pulse(source, color);
+                PunchSource(origin, destination, punchSeconds, unscaledTime);
+            },
+            () =>
+            {
+                Pulse(target, color);
+                ShakeTarget(destination, shakeSeconds, unscaledTime);
+            });
+    }
+
+    private void PunchSource(Slot source, Slot target, float seconds, bool unscaledTime)
+    {
+        float direction = Mathf.Sign(target.Column.position.x - source.Column.position.x);
+        source.Tilt?.Kill();
+        source.Punch?.Kill();
+        source.Motion.localRotation = Quaternion.identity;
+        source.Motion.localScale = Vector3.one;
+        source.Tilt = source.Motion.DOPunchRotation(Vector3.forward * (-9f * direction), seconds, 3, 0.25f)
+            .SetUpdate(unscaledTime).SetTarget(this);
+        source.Punch = source.Motion.DOPunchScale(Vector3.one * 0.075f, seconds, 3, 0.25f)
+            .SetUpdate(unscaledTime).SetTarget(this);
+    }
+
+    private void ShakeTarget(Slot target, float seconds, bool unscaledTime)
+    {
+        if (seconds <= 0f)
+        {
+            return;
+        }
+        target.Shake?.Kill();
+        target.Motion.anchoredPosition = Vector2.zero;
+        target.Shake = target.Motion.DOShakeAnchorPos(seconds, new Vector2(5f, 1.5f), 10, 35f)
+            .SetUpdate(unscaledTime).SetTarget(this);
     }
 
     private void Pulse(int index, Color color)
@@ -285,7 +373,6 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     private void OnDisable()
     {
         DOTween.Kill(this);
-        _reloadTransfers.Clear();
         _targets.Clear();
         _hovered = -1;
         if (_tooltips != null)
@@ -298,8 +385,12 @@ public sealed class CombatCartridgeHud : MonoBehaviour
             {
                 slot.PulseUntil = 0f;
                 slot.HoverAmount = 0f;
+                slot.Motion.localRotation = Quaternion.identity;
+                slot.Motion.localScale = Vector3.one;
+                slot.Motion.anchoredPosition = Vector2.zero;
                 CartridgeUiGlow.FadeTrigger(slot.TriggerHighlight, false, CartridgeUiGlow.TriggerFadeSeconds);
             }
+            ResetRotation();
         }
     }
 
@@ -308,6 +399,8 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         if (_drum != null)
         {
             _drum.CombatTransferred -= OnTransfer;
+            _drum.ReloadTransferred -= OnReloadTransfer;
+            _drum.Reloaded -= ResetRotation;
         }
         _icons.Dispose();
     }

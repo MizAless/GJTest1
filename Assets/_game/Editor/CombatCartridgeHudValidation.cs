@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -16,6 +17,10 @@ public static class CombatCartridgeHudValidation
     private static float _restingBadgeY;
     private static float _restingIconScale;
     private static int _step;
+    private static bool _returnWasBelow;
+    private static bool _sawReloadArc;
+    private static float _reloadStarted;
+    private static readonly List<Vector2Int> ReloadActions = new List<Vector2Int>();
     private static int _bandolierFadePhase;
     private static double _deadline;
     private static bool _lastOptionsEnabled;
@@ -156,37 +161,69 @@ public static class CombatCartridgeHudValidation
         Socket(0).GetComponent<UpgradeSlotHover>().OnPointerExit(null);
         Require(_drum.BeginShot(out int index) && index == 0, "Could not spend first cartridge");
         _elapsedSinceShot = Time.unscaledTime;
+        Time.timeScale = 0.35f;
         _step = 3;
     }
 
     private static void CheckSpentAndReload(RunDirector run)
     {
-        if (Time.unscaledTime - _elapsedSinceShot < 0.2f)
+        RectTransform spent = (RectTransform)Socket(0);
+        RectTransform next = (RectTransform)Socket(1);
+        _returnWasBelow |= spent.anchoredPosition.y < -5f;
+        if (Time.unscaledTime - _elapsedSinceShot < 0.55f)
         {
             return;
         }
 
+        Time.timeScale = 1f;
+        Require(_returnWasBelow && Mathf.Approximately(spent.anchorMin.x, 5f / 6f)
+            && Mathf.Approximately(next.anchorMin.x, 0f), "Spent cartridge did not pass below the row and wrap");
         Require(Icon(0).color.a < 0.55f && Icon(1).transform.localScale.x > 1.1f, "Spent/current cartridges look the same");
         Require(!IsLit(2) && !_hud.GetComponent<StackedUpgradeTooltip>().IsVisible, "Hover state was not cleared");
         Require(Badge(0).alpha > 0.45f, "Rarity badge did not return after hover");
         Capture("spent");
+        _reloadStarted = Time.time;
+        _drum.ReloadTransferred += RecordReloadAction;
         run.StartCoroutine(_drum.Reload());
+        Require(_drum.IsReloading && ReloadActions.Count == 1
+            && _drum.Profiles[1].Properties.Burst == 1 && _drum.Profiles[2].Properties.Burst == 0,
+            "Reload must start with the first grant, then wait for the next step");
         _step = 4;
+    }
+
+    private static void RecordReloadAction(int source, int target, float time)
+    {
+        if (ReloadActions.Count == 0)
+        {
+            Require(Mathf.Abs(time - 1f / 7f) < 0.01f, "Reload did not divide its duration into seven equal steps");
+        }
+        ReloadActions.Add(new Vector2Int(source, target));
     }
 
     private static void CheckTransfer()
     {
-        bool visibleArc = _effects.GetComponentsInChildren<RawImage>().Any(image =>
-            image.name == "Comet core" && image.rectTransform.anchoredPosition.y > 28f);
-        if (!visibleArc)
+        if (_drum.IsReloading)
         {
+            if (!_sawReloadArc && _effects.GetComponentsInChildren<RawImage>().Any(image => image.name == "Comet core"))
+            {
+                _sawReloadArc = true;
+                Capture("transfer");
+            }
             return;
         }
 
+        _drum.ReloadTransferred -= RecordReloadAction;
+        Require(_sawReloadArc && Time.time - _reloadStarted >= 1f, "Triggers did not animate during the reload");
+        Vector2Int[] expected =
+        {
+            new Vector2Int(0, 1), new Vector2Int(0, 2), new Vector2Int(0, 5), new Vector2Int(1, 0),
+            new Vector2Int(0, 1), new Vector2Int(0, 2), new Vector2Int(0, 5)
+        };
+        Require(ReloadActions.SequenceEqual(expected), "Reload actions ran out of order");
         Require(_drum.Used == 0 && _drum.Profiles[2].Properties.Burst == 2,
-            "Reload arc must follow the actual repeat and grant calculation");
+            "Reload did not finish with the actual repeat and grant calculation");
         Require(_drum.Profiles[5].Properties.Pierce == 2, "Socket trigger and repeated grant did not apply");
-        Capture("transfer");
+        Require(Mathf.Approximately(((RectTransform)Socket(0)).anchorMin.x, 0f), "Reload did not reset the visible row");
         _step = 5;
     }
 
@@ -255,17 +292,17 @@ public static class CombatCartridgeHudValidation
 
     private static RawImage Icon(int index)
     {
-        return Socket(index).Find("Cartridge visual").GetComponent<RawImage>();
+        return Socket(index).Find("Cartridge motion/Cartridge visual").GetComponent<RawImage>();
     }
 
     private static CanvasGroup Badge(int index)
     {
-        return Socket(index).Find("Rarity badge").GetComponent<CanvasGroup>();
+        return Socket(index).Find("Cartridge motion/Rarity badge").GetComponent<CanvasGroup>();
     }
 
     private static bool IsLit(int index)
     {
-        RawImage highlight = Socket(index).Find("Trigger destination").GetComponent<RawImage>();
+        RawImage highlight = Socket(index).Find("Cartridge motion/Trigger destination").GetComponent<RawImage>();
         return highlight.enabled && Mathf.Approximately(highlight.color.a, 0.15f);
     }
 
@@ -299,7 +336,7 @@ public static class CombatCartridgeHudValidation
             RenderTexture.active = target;
             pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             pixels.Apply();
-            const string artifacts = ".utmp/Artifacts/combat-cartridge-hud-compact";
+            const string artifacts = ".utmp/Artifacts/combat-cartridge-hud-rotation";
             Directory.CreateDirectory(artifacts);
             File.WriteAllBytes(artifacts + "/" + name + ".png", pixels.EncodeToPNG());
         }
