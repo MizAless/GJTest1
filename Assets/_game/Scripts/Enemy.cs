@@ -63,6 +63,7 @@ public class Enemy : MonoBehaviour
     public int SpawnWave { get; private set; }
     public int SpawnGroup { get; private set; }
     public const float NaturalOverloadThreshold = 5f;
+    private const float DotTickInterval = 1f;
 
     private float _fireOverloadProgress;
     private float _poisonOverloadProgress;
@@ -73,6 +74,7 @@ public class Enemy : MonoBehaviour
     private class DotCharge
     {
         public string Type;
+        public float NextTickAt;
         public DamageSource Source;
         public float Damage;
         public int Ticks;
@@ -139,7 +141,15 @@ public class Enemy : MonoBehaviour
         if (!IsAlive) return;
         _sprite.color = Time.time < _flashUntil ? new Color(2,2,2,1) : Frozen ? Color.cyan : _baseColor;
         UpdateHealthBar();
-        if (RunDirector.Instance == null || !RunDirector.Instance.CombatActive || _player == null) return;
+        if (RunDirector.Instance == null || !RunDirector.Instance.CombatActive)
+        {
+            return;
+        }
+        TickDueStatuses(Time.time);
+        if (!IsAlive || _player == null)
+        {
+            return;
+        }
         if (_behaviour != null)
         {
             _behaviour.TickBehaviour(Time.deltaTime);
@@ -278,6 +288,7 @@ public class Enemy : MonoBehaviour
                 Source = new DamageSource(DamageKind.Status, source == null ? 0 : source.SourceActorId, type),
                 Damage = damage,
                 Ticks = ticks,
+                NextTickAt = Time.time + DotTickInterval,
                 OverloadDamage = explosionBase * allMultiplier * areaMultiplier,
                 SpreadDamage = 1.5f * allMultiplier * dotMultiplier
             });
@@ -316,9 +327,22 @@ public class Enemy : MonoBehaviour
                     Type = "яд",
                     Damage = spreadDamage,
                     Ticks = 4,
+                    NextTickAt = Time.time + DotTickInterval,
                     OverloadDamage = damage,
                     SpreadDamage = spreadDamage
                 });
+            }
+        }
+    }
+
+    private void TickDueStatuses(float now)
+    {
+        foreach (DotCharge charge in _dots)
+        {
+            if (charge.NextTickAt <= now)
+            {
+                TickStatuses(_dots.Where(dot => dot.NextTickAt <= now).ToArray());
+                return;
             }
         }
     }
@@ -354,6 +378,7 @@ public class Enemy : MonoBehaviour
             foreach (DotCharge charge in charges)
             {
                 charge.Ticks--;
+                charge.NextTickAt += DotTickInterval;
             }
 
             _dots.RemoveAll(charge => charge.Ticks <= 0);

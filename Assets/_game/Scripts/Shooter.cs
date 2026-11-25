@@ -92,7 +92,7 @@ public class Shooter : MonoBehaviour
         }
         float end = Time.time + 3f;
         while (context.Pending > 0 && Time.time < end) yield return null;
-        // Resolve ticks and past-target effects in cartridge order, even if later shots hit sooner.
+        // Resolve past-target effects in cartridge order, even if later shots hit sooner.
         while (CompletedShots + 1 != shotNumber)
         {
             yield return null;
@@ -104,7 +104,6 @@ public class Shooter : MonoBehaviour
         context.Active = false;
         _pastTargets.Clear();
         foreach (var enemy in context.HitTargets) if (enemy != null && enemy.IsAlive) _pastTargets.Add(enemy);
-        Enemy.TickAllStatuses(G.Enemies);
         CompletedShots++;
         _activeShots--;
     }

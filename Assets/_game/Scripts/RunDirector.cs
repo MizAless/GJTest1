@@ -187,7 +187,7 @@ public class RunDirector : MonoBehaviour
         }
         yield return new WaitUntil(() => G.Enemies.Count == 0);
         SetPhase(RunPhase.ResolvingShots);
-        // A completed shot includes burst launches, secondary projectiles and its final status tick.
+        // Finish burst launches and secondary projectiles before collecting loot.
         yield return new WaitUntil(() => !Shooter.IsFiring && !Drum.IsReloading);
         yield return new WaitForSeconds(_services.PostCombatDelay);
     }
