@@ -18,8 +18,6 @@ public class BandolierUpgradeScreen : MonoBehaviour
     private readonly Image[] _offerPanels = new Image[3];
     private readonly Outline[] _offerOutlines = new Outline[3];
     private readonly RectTransform[] _slots = new RectTransform[6];
-    private const float TriggerHighlightAlpha = 0.15f;
-    private const float TriggerHighlightFadeSeconds = 0.16f;
     private readonly RawImage[] _triggerHighlights = new RawImage[6];
     private readonly HashSet<int> _triggerTargets = new HashSet<int>();
     private int _hoveredSlot = -1;
@@ -239,7 +237,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
         }
         ClearSelection();
         HideTooltips();
-        UpdateTriggerHighlights(TriggerHighlightFadeSeconds);
+        UpdateTriggerHighlights(CartridgeUiGlow.TriggerFadeSeconds);
         _view.gameObject.SetActive(false);
         _presentation.gameObject.SetActive(false);
     }
@@ -278,13 +276,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
     {
         for (int index = 0; index < _triggerHighlights.Length; index++)
         {
-            RawImage highlight = _triggerHighlights[index];
-            Color color = highlight.color;
-            float target = _triggerTargets.Contains(index) ? TriggerHighlightAlpha : 0f;
-            float step = TriggerHighlightAlpha * deltaTime / TriggerHighlightFadeSeconds;
-            color.a = Mathf.MoveTowards(color.a, target, step);
-            highlight.color = color;
-            highlight.enabled = color.a > 0f;
+            CartridgeUiGlow.FadeTrigger(_triggerHighlights[index], _triggerTargets.Contains(index), deltaTime);
         }
     }
 

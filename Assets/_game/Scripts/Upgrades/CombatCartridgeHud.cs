@@ -22,6 +22,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     {
         public RawImage Cartridge;
         public RawImage Halo;
+        public RawImage TriggerHighlight;
         public CanvasGroup RarityBadge;
         public Image RarityFill;
         public BulletRarity? Rarity;
@@ -84,6 +85,10 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         RawImage halo = CartridgeUiGlow.Add(column, "Cartridge highlight");
         SetAnchors(halo.rectTransform, new Vector2(-0.24f, 0.04f), new Vector2(1.24f, 1.12f));
 
+        RawImage triggerHighlight = CartridgeUiGlow.Add(column, "Trigger destination");
+        SetAnchors(triggerHighlight.rectTransform, halo.rectTransform.anchorMin, halo.rectTransform.anchorMax);
+        CartridgeUiGlow.FadeTrigger(triggerHighlight, false, CartridgeUiGlow.TriggerFadeSeconds);
+
         // Draw the badge first so it slides under the opaque pixels of the cartridge.
         Vector2 badgeAnchor = new Vector2(0.5f, 0f);
         Image border = Decoration(column, "Rarity badge", badgeAnchor, badgeAnchor);
@@ -98,7 +103,14 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         Vector2 iconAnchor = new Vector2(0.5f, 0.55f);
         RawImage icon = ChildRect(column, "Cartridge visual", iconAnchor, iconAnchor).gameObject.AddComponent<RawImage>();
         icon.raycastTarget = false;
-        return new Slot { Cartridge = icon, Halo = halo, RarityBadge = badge, RarityFill = fill };
+        return new Slot
+        {
+            Cartridge = icon,
+            Halo = halo,
+            TriggerHighlight = triggerHighlight,
+            RarityBadge = badge,
+            RarityFill = fill
+        };
     }
 
     private void LateUpdate()
@@ -154,14 +166,13 @@ public sealed class CombatCartridgeHud : MonoBehaviour
             Slot slot = _slots[index];
             bool spent = index < _drum.Used;
             bool current = index == _drum.Used && !_drum.IsReloading;
-            bool destination = _targets.Contains(index);
+            CartridgeUiGlow.FadeTrigger(slot.TriggerHighlight, _targets.Contains(index), Time.unscaledDeltaTime);
             slot.HoverAmount = Mathf.Lerp(slot.HoverAmount, _hovered == index ? 1f : 0f, blend);
             UpdateCartridge(slot, spent, current, blend);
 
             float pulse = Mathf.Clamp01((slot.PulseUntil - now) / PulseSeconds);
-            Color glow = destination ? CartridgeUiGlow.TriggerColor : ReadyGold;
-            float readyAlpha = current ? 0.61f : 0f;
-            glow.a = destination ? 0.78f : readyAlpha;
+            Color glow = ReadyGold;
+            glow.a = current ? 0.61f : 0f;
             if (pulse > 0f)
             {
                 glow = Color.Lerp(glow, slot.PulseColor, pulse);
@@ -287,6 +298,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
             {
                 slot.PulseUntil = 0f;
                 slot.HoverAmount = 0f;
+                CartridgeUiGlow.FadeTrigger(slot.TriggerHighlight, false, CartridgeUiGlow.TriggerFadeSeconds);
             }
         }
     }

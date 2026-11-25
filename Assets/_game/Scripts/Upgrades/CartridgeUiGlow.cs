@@ -4,7 +4,18 @@ using UnityEngine.UI;
 internal static class CartridgeUiGlow
 {
     public static readonly Color TriggerColor = new Color(0.44f, 1f, 0.83f);
+    public const float TriggerFadeSeconds = 0.16f;
+    private const float TriggerAlpha = 0.15f;
     private static Texture2D _texture;
+
+    public static void FadeTrigger(RawImage glow, bool visible, float deltaTime)
+    {
+        Color color = TriggerColor;
+        float target = visible ? TriggerAlpha : 0f;
+        color.a = Mathf.MoveTowards(glow.color.a, target, TriggerAlpha * deltaTime / TriggerFadeSeconds);
+        glow.color = color;
+        glow.enabled = color.a > 0f;
+    }
 
     public static RawImage Add(Transform parent, string name)
     {

@@ -265,8 +265,8 @@ public static class CombatCartridgeHudValidation
 
     private static bool IsLit(int index)
     {
-        RawImage halo = Socket(index).Find("Cartridge highlight").GetComponent<RawImage>();
-        return halo.enabled && halo.color.g > 0.9f;
+        RawImage highlight = Socket(index).Find("Trigger destination").GetComponent<RawImage>();
+        return highlight.enabled && Mathf.Approximately(highlight.color.a, 0.15f);
     }
 
     private static void Capture(string name)
