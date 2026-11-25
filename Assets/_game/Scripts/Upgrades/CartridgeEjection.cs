@@ -43,7 +43,7 @@ internal static class CartridgeEjection
 
         bool strongTumble = Random.NextDouble() < 0.12;
         float roll = strongTumble ? SignedRange(285f, 430f) : SignedRange(40f, 125f);
-        Vector3 spin = new Vector3(SignedRange(4f, 13f), SignedRange(65f, 165f), roll);
+        Vector3 spin = new Vector3(SignedRange(4f, 13f), 0f, roll);
 
         DOVirtual.Float(0f, duration, duration, time =>
             {

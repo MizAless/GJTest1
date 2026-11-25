@@ -728,3 +728,5 @@ COMBAT_CARTRIDGE_HUD_VALIDATION_PASSED и FIVE_WAVE_RUN_VALIDATION_PASSED.
 COMBAT_CARTRIDGE_HUD_VALIDATION_PASSED: выброс, непрозрачность, отсутствие
 перехвата курсора, появление в хвосте, удаление копии и перезарядка.
 Кадры в .utmp/Artifacts/combat-cartridge-hud-ejection рабочей копии проверки.
+
+Убрано вращение выброшенного спрайта по Y. Остались лёгкий наклон по X и кувырок по Z.
