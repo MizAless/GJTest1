@@ -14,6 +14,10 @@ public static class CombatCartridgeHudValidation
     private static RectTransform _effects;
     private static float _elapsedSinceShot;
     private static float _layoutStarted;
+    private static CombatCartridgeHudSettings _settings;
+    private static float _savedSpacing;
+    private static float _iconHeightBeforeAdjustment;
+    private static int _spacingProbe;
     private static float _restingBadgeY;
     private static float _restingIconScale;
     private static int _step;
@@ -97,6 +101,10 @@ public static class CombatCartridgeHudValidation
         _hud = UnityEngine.Object.FindAnyObjectByType<CombatCartridgeHud>();
         Require(_hud != null, "Game scene has no cartridge HUD");
         _drum = run.Drum;
+        _settings = Resources.Load<CombatCartridgeHudSettings>(CombatCartridgeHudSettings.ResourcePath);
+        Require(_settings != null, "Cartridge spacing asset is missing");
+        _savedSpacing = _settings.CartridgeSpacing;
+        SetSpacing(1f);
         _effects = (RectTransform)_hud.transform.Find("Trigger effects");
         _ejections = (RectTransform)_hud.transform.Find("Cartridge ejections");
         for (int index = 0; index < _drum.MaxBullets; index++)
@@ -132,7 +140,12 @@ public static class CombatCartridgeHudValidation
         Canvas canvas = _hud.GetComponentInParent<Canvas>();
         RectTransform root = (RectTransform)_hud.transform;
         Rect canvasRect = ((RectTransform)canvas.transform).rect;
-        Require(Mathf.Abs(root.rect.width / canvasRect.width - 0.125f) < 0.005f, "Cartridge pitch was not halved");
+        float widthFraction = root.rect.width / canvasRect.width;
+        if (!CheckLiveSpacing(widthFraction))
+        {
+            return;
+        }
+        Require(Mathf.Abs(widthFraction - 0.125f) < 0.005f, "Incorrect default spacing");
         float oldHeight = Mathf.Min(canvasRect.width * 0.305f / 6f / 0.75f, canvasRect.height * 0.16f);
         Require(Mathf.Abs(Icon(0).rectTransform.rect.height / oldHeight - 1.3f) < 0.02f, "Cartridge size did not grow by 30%");
         Require(Mathf.Abs(Icon(0).color.r / Icon(1).color.r - 1.1f) < 0.01f, "The current cartridge is not 10% brighter");
@@ -149,6 +162,38 @@ public static class CombatCartridgeHudValidation
         Socket(0).GetComponent<UpgradeSlotHover>().OnPointerEnter(null);
         _layoutStarted = Time.unscaledTime;
         _step = 2;
+    }
+
+    private static bool CheckLiveSpacing(float widthFraction)
+    {
+        if (_spacingProbe == 0)
+        {
+            _iconHeightBeforeAdjustment = Icon(0).rectTransform.rect.height;
+            SetSpacing(1.8f);
+            _spacingProbe = 1;
+            return false;
+        }
+        if (_spacingProbe == 1)
+        {
+            if (Mathf.Abs(widthFraction - 0.225f) >= 0.005f)
+            {
+                return false;
+            }
+            Require(Mathf.Approximately(_iconHeightBeforeAdjustment, Icon(0).rectTransform.rect.height),
+                "Adjusting spacing resized the cartridge icon");
+            SetSpacing(1f);
+            _spacingProbe = 2;
+            return false;
+        }
+
+        return Mathf.Abs(widthFraction - 0.125f) < 0.005f;
+    }
+
+    private static void SetSpacing(float value)
+    {
+        SerializedObject settings = new SerializedObject(_settings);
+        settings.FindProperty("_cartridgeSpacing").floatValue = value;
+        settings.ApplyModifiedPropertiesWithoutUndo();
     }
 
     private static void CheckHoverAndSpend()
@@ -393,7 +438,7 @@ public static class CombatCartridgeHudValidation
             RenderTexture.active = target;
             pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             pixels.Apply();
-            const string artifacts = ".utmp/Artifacts/combat-cartridge-hud-close-spacing";
+            const string artifacts = ".utmp/Artifacts/combat-cartridge-hud-slider";
             Directory.CreateDirectory(artifacts);
             File.WriteAllBytes(artifacts + "/" + name + ".png", pixels.EncodeToPNG());
         }
@@ -419,6 +464,10 @@ public static class CombatCartridgeHudValidation
 
     private static void Finish(int code)
     {
+        if (_settings != null)
+        {
+            SetSpacing(_savedSpacing);
+        }
         EditorApplication.update -= Tick;
         Time.timeScale = 1f;
         EditorApplication.playModeStateChanged += OnPlayModeChanged;

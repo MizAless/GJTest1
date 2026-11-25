@@ -61,3 +61,9 @@ CombatTransferred сообщает о передаче при выстреле. 
 
 Play Mode проверка и кадры: CombatCartridgeHudValidation.Run,
 .utmp/Artifacts/combat-cartridge-hud-close-spacing.
+
+Расстояние настраивается в Resources/Upgrades/CombatCartridgeHudSettings.asset.
+Ползунок Cartridge Spacing меняет шаг центров сразу в Play Mode. 1 — исходное
+расстояние, диапазон 0,75–2,5. Правая граница ряда и размер патронов остаются
+на месте. Дуги усилений следуют за гнёздами, а уже выброшенные патроны продолжают
+свою траекторию.

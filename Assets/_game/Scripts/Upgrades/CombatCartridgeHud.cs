@@ -11,7 +11,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     private const float TailFadeStart = 0.1f;
     private const float PulseSeconds = 0.32f;
     private const float ReloadFlashSeconds = 0.24f;
-    private const float HudWidthFraction = 0.125f;
+    private const float DefaultHudWidthFraction = 0.125f;
     private const float IconWidthFraction = 0.395f;
     private const float IconHeightLimit = 0.208f;
     private const float ReadyBrightnessRatio = 1.1f;
@@ -44,6 +44,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     private readonly CartridgeIconCache _icons = new CartridgeIconCache();
     private readonly HashSet<int> _targets = new HashSet<int>();
     private BulletContainer _drum;
+    private CombatCartridgeHudSettings _settings;
     private StackedUpgradeTooltip _tooltips;
     private RectTransform _rect;
     private RectTransform _effects;
@@ -60,7 +61,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     {
         const float rightEdge = 0.975f;
         RectTransform rect = ChildRect(canvas.transform, "Combat cartridges",
-            new Vector2(rightEdge - HudWidthFraction, 0f), new Vector2(rightEdge, 0f));
+            new Vector2(rightEdge - DefaultHudWidthFraction, 0f), new Vector2(rightEdge, 0f));
         rect.pivot = new Vector2(0.5f, 0f);
         rect.anchoredPosition = new Vector2(0f, 18f);
         CombatCartridgeHud hud = rect.gameObject.AddComponent<CombatCartridgeHud>();
@@ -71,6 +72,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     private void Initialize(RunDirector run, Canvas canvas, RectTransform rect)
     {
         _drum = run.Drum;
+        _settings = Resources.Load<CombatCartridgeHudSettings>(CombatCartridgeHudSettings.ResourcePath);
         _rect = rect;
         _canvasRect = (RectTransform)canvas.transform;
         _tooltips = gameObject.AddComponent<StackedUpgradeTooltip>();
@@ -80,7 +82,8 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         {
             _slots[index] = BuildSlot(run, index);
         }
-        _ejections = ChildRect(rect, "Cartridge ejections", Vector2.zero, Vector2.one);
+        // Anchor flight coordinates to the fixed edge so an adjustment does not move airborne cartridges.
+        _ejections = ChildRect(rect, "Cartridge ejections", new Vector2(1f, 0f), Vector2.one);
         _effects = ChildRect(rect, "Trigger effects", Vector2.zero, Vector2.one);
         _drum.CombatTransferred += OnTransfer;
         _drum.ReloadTransferred += OnReloadTransfer;
@@ -144,6 +147,15 @@ public sealed class CombatCartridgeHud : MonoBehaviour
 
     private void UpdateLayout()
     {
+        float spacing = _settings != null ? _settings.CartridgeSpacing : 1f;
+        Vector2 left = _rect.anchorMin;
+        float anchorX = _rect.anchorMax.x - DefaultHudWidthFraction * spacing;
+        if (!Mathf.Approximately(left.x, anchorX))
+        {
+            left.x = anchorX;
+            _rect.anchorMin = left;
+        }
+
         // The row controls spacing, while icon size stays tied to the screen.
         Rect screen = _canvasRect.rect;
         float iconWidth = screen.width * IconWidthFraction / _slots.Length;
