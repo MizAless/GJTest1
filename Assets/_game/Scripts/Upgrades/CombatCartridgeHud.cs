@@ -8,7 +8,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     private const float RotationSeconds = 0.15f;
     private const float ShotArcSeconds = 0.38f;
     private const float ReloadArcFraction = 0.66f;
-    private const float ReturnDropFraction = 0.15f;
+    private const float TailFadeStart = 0.1f;
     private const float PulseSeconds = 0.32f;
     private const float HudWidthFraction = 0.25f;
     private const float IconToSlotWidth = 1.58f;
@@ -24,6 +24,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     private sealed class Slot
     {
         public RectTransform Column;
+        public CanvasGroup Visibility;
         public RectTransform Motion;
         public Tween Tilt;
         public Tween Punch;
@@ -45,6 +46,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     private StackedUpgradeTooltip _tooltips;
     private RectTransform _rect;
     private RectTransform _effects;
+    private RectTransform _ejections;
     private RectTransform _canvasRect;
     private Slot[] _slots;
     private int _hovered = -1;
@@ -76,6 +78,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         {
             _slots[index] = BuildSlot(run, index);
         }
+        _ejections = ChildRect(rect, "Cartridge ejections", Vector2.zero, Vector2.one);
         _effects = ChildRect(rect, "Trigger effects", Vector2.zero, Vector2.one);
         _drum.CombatTransferred += OnTransfer;
         _drum.ReloadTransferred += OnReloadTransfer;
@@ -118,6 +121,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         return new Slot
         {
             Column = column,
+            Visibility = column.gameObject.AddComponent<CanvasGroup>(),
             Motion = motion,
             Cartridge = icon,
             Halo = halo,
@@ -131,8 +135,8 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     {
         UpdateLayout();
         RefreshIcons();
-        UpdateSlots();
         UpdateRotation();
+        UpdateSlots();
     }
 
     private void UpdateLayout()
@@ -243,36 +247,36 @@ public sealed class CombatCartridgeHud : MonoBehaviour
 
     private void UpdateRotation()
     {
-        if (_shownUsed >= _drum.Used)
+        if (_shownUsed >= _drum.Used || Time.deltaTime <= 0f || _slotHeight <= 0f)
         {
             return;
         }
 
         int ejected = _shownUsed;
+        Slot returning = _slots[ejected];
         if (_rotationElapsed == 0f)
         {
-            _slots[ejected].Column.SetAsFirstSibling();
+            CartridgeEjection.Play(_ejections, _canvasRect, returning.Cartridge, this);
+            returning.Visibility.alpha = 0f;
+            returning.Visibility.blocksRaycasts = false;
+            SetColumn(returning.Column, _slots.Length - 1);
         }
+
         _rotationElapsed += Time.deltaTime;
         float progress = Mathf.Clamp01(_rotationElapsed / RotationSeconds);
-        float slide = DOVirtual.EasedValue(0f, 1f, Mathf.InverseLerp(0.12f, 0.94f, progress), Ease.InOutCubic);
-        float returnSlide = DOVirtual.EasedValue(0f, _slots.Length - 1,
-            Mathf.InverseLerp(0.2f, 0.81f, progress), Ease.InOutCubic);
-        float drop = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.2f, progress));
-        float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.81f, 1f, progress));
-
+        float slide = DOVirtual.EasedValue(0f, 1f, progress, Ease.InOutCubic);
         for (int index = 0; index < _slots.Length; index++)
         {
-            int position = _drum.Next(index - _shownUsed);
-            if (index == ejected)
+            if (index != ejected)
             {
-                SetColumn(_slots[index].Column, returnSlide, -_slotHeight * ReturnDropFraction * (drop - rise));
-            }
-            else
-            {
-                SetColumn(_slots[index].Column, position - slide, 0f);
+                int position = _drum.Next(index - _shownUsed);
+                SetColumn(_slots[index].Column, position - slide);
             }
         }
+
+        float fade = Mathf.InverseLerp(TailFadeStart, 1f, progress);
+        returning.Visibility.alpha = Mathf.SmoothStep(0f, 1f, fade);
+        returning.Visibility.blocksRaycasts = fade > 0.5f;
 
         if (progress >= 1f)
         {
@@ -281,11 +285,11 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         }
     }
 
-    private void SetColumn(RectTransform column, float position, float drop)
+    private void SetColumn(RectTransform column, float position)
     {
         column.anchorMin = new Vector2(position / _slots.Length, 0f);
         column.anchorMax = new Vector2((position + 1f) / _slots.Length, 1f);
-        column.anchoredPosition = Vector2.up * drop;
+        column.anchoredPosition = Vector2.zero;
     }
 
     private void ResetRotation()
@@ -299,7 +303,10 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         _rotationElapsed = 0f;
         for (int index = 0; index < _slots.Length; index++)
         {
-            SetColumn(_slots[index].Column, _drum.Next(index - _shownUsed), 0f);
+            Slot slot = _slots[index];
+            SetColumn(slot.Column, _drum.Next(index - _shownUsed));
+            slot.Visibility.alpha = 1f;
+            slot.Visibility.blocksRaycasts = true;
         }
     }
 

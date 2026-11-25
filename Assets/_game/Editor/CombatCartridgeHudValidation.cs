@@ -17,7 +17,10 @@ public static class CombatCartridgeHudValidation
     private static float _restingBadgeY;
     private static float _restingIconScale;
     private static int _step;
-    private static bool _returnWasBelow;
+    private static bool _sawEjection;
+    private static bool _sawTailFade;
+    private static float _ejectionStartY;
+    private static RectTransform _ejections;
     private static bool _sawReloadArc;
     private static float _reloadStarted;
     private static readonly List<Vector2Int> ReloadActions = new List<Vector2Int>();
@@ -90,6 +93,7 @@ public static class CombatCartridgeHudValidation
         Require(_hud != null, "Game scene has no cartridge HUD");
         _drum = run.Drum;
         _effects = (RectTransform)_hud.transform.Find("Trigger effects");
+        _ejections = (RectTransform)_hud.transform.Find("Cartridge ejections");
         for (int index = 0; index < _drum.MaxBullets; index++)
         {
             _drum.Cartridges[index] = AmmoItem.Ordinary();
@@ -159,6 +163,8 @@ public static class CombatCartridgeHudValidation
         Require(_effects.childCount == 0, "Equipment rebuild replayed reload effects");
         Capture("hover");
         Socket(0).GetComponent<UpgradeSlotHover>().OnPointerExit(null);
+        RectTransform origin = Icon(0).rectTransform;
+        _ejectionStartY = _ejections.InverseTransformPoint(origin.TransformPoint(origin.rect.center)).y;
         Require(_drum.BeginShot(out int index) && index == 0, "Could not spend first cartridge");
         _elapsedSinceShot = Time.unscaledTime;
         Time.timeScale = 0.35f;
@@ -169,15 +175,29 @@ public static class CombatCartridgeHudValidation
     {
         RectTransform spent = (RectTransform)Socket(0);
         RectTransform next = (RectTransform)Socket(1);
-        _returnWasBelow |= spent.anchoredPosition.y < -5f;
+        CanvasGroup returning = spent.GetComponent<CanvasGroup>();
+        _sawTailFade |= returning.alpha > 0f && returning.alpha < 1f;
+        RawImage ejected = _ejections.GetComponentInChildren<RawImage>();
+        if (ejected != null)
+        {
+            Require(!ejected.raycastTarget && ejected.color.a == 1f,
+                "The falling cartridge must stay opaque and non-interactive");
+            if (!_sawEjection && ejected.rectTransform.anchoredPosition.y > _ejectionStartY + 4f)
+            {
+                _sawEjection = true;
+                Capture("ejection");
+            }
+        }
         if (Time.unscaledTime - _elapsedSinceShot < 0.55f)
         {
             return;
         }
 
         Time.timeScale = 1f;
-        Require(_returnWasBelow && Mathf.Approximately(spent.anchorMin.x, 5f / 6f)
-            && Mathf.Approximately(next.anchorMin.x, 0f), "Spent cartridge did not pass below the row and wrap");
+        Require(_sawEjection && _sawTailFade, "Expected a physical ejection and simultaneous fade at the tail");
+        Require(Mathf.Approximately(spent.anchorMin.x, 5f / 6f)
+            && Mathf.Approximately(next.anchorMin.x, 0f) && Mathf.Approximately(returning.alpha, 1f),
+            "The cartridge row did not wrap to the left");
         Require(Icon(0).color.a < 0.55f && Icon(1).transform.localScale.x > 1.1f, "Spent/current cartridges look the same");
         Require(!IsLit(2) && !_hud.GetComponent<StackedUpgradeTooltip>().IsVisible, "Hover state was not cleared");
         Require(Badge(0).alpha > 0.45f, "Rarity badge did not return after hover");
@@ -212,6 +232,8 @@ public static class CombatCartridgeHudValidation
             return;
         }
 
+        Require(_ejections.GetComponentsInChildren<RawImage>(true).Length == 0,
+            "The ejected cartridge did not leave the screen and clean up");
         _drum.ReloadTransferred -= RecordReloadAction;
         Require(_sawReloadArc && Time.time - _reloadStarted >= 1f, "Triggers did not animate during the reload");
         Vector2Int[] expected =
@@ -336,7 +358,7 @@ public static class CombatCartridgeHudValidation
             RenderTexture.active = target;
             pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             pixels.Apply();
-            const string artifacts = ".utmp/Artifacts/combat-cartridge-hud-rotation";
+            const string artifacts = ".utmp/Artifacts/combat-cartridge-hud-ejection";
             Directory.CreateDirectory(artifacts);
             File.WriteAllBytes(artifacts + "/" + name + ".png", pixels.EncodeToPNG());
         }
