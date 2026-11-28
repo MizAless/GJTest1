@@ -774,3 +774,11 @@ StaticShooterAuthoring.BakeEditableScenery готовит исходную ра�
 Проверено: повторное открытие Game с сохранёнными спрайтами, Play Mode без
 повторной сборки, 54 декорации, параллакс и попадание. EDITABLE_WESTERN_SCENERY_BAKED,
 WESTERN_SCENERY_VALIDATION_PASSED и STATIC_SHOOTER_VALIDATION_PASSED.
+
+## Стрелок закреплён в мире
+
+Стрелок создаётся под Static western stage, его позиция задаётся один раз
+от исходного ракурса камеры. LateUpdate двигает только камеру и наводит оружие.
+Вместе с правкой сохранены пользовательская расстановка Game, Foreground.png
+и настройки импорта графики окружения. Изменения BoneLeaper не включены.
+STATIC_SHOOTER_VALIDATION_PASSED на сохранённой сцене.

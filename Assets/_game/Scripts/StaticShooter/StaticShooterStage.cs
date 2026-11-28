@@ -60,8 +60,10 @@ public sealed class StaticShooterStage : MonoBehaviour
         {
             collider.enabled = false;
         }
-        _hero = Instantiate(_art.HeroPrefab, _camera.transform).transform;
-        _hero.localRotation = Quaternion.identity;
+        _hero = Instantiate(_art.HeroPrefab, transform).transform;
+        _hero.SetPositionAndRotation(
+            _camera.ViewportToWorldPoint(new Vector3(0.20f, 0.23f, 4.8f)),
+            _camera.transform.rotation);
         CollectionTarget = new GameObject("Loot collection target").transform;
         CollectionTarget.SetParent(_hero, false);
         CollectionTarget.localPosition = new Vector3(0.3f, 0.6f, 0);
@@ -205,7 +207,6 @@ public sealed class StaticShooterStage : MonoBehaviour
     {
         // A small real camera translation produces depth-dependent parallax naturally.
         _camera.transform.position = _cameraRestPosition + new Vector3(_look.x * 0.65f, _look.y * 0.22f, 0);
-        _hero.position = _camera.ViewportToWorldPoint(new Vector3(0.20f, 0.23f, 4.8f));
         Vector3 target = ResolveAimTarget();
         _weapon.AimAt(target, _camera.transform.up);
         _weapon.UpdatePose(Time.unscaledDeltaTime);
