@@ -820,3 +820,7 @@ Unity: BONE_LEAPER_VALIDATION_PASSED.
 
 Чёрная обводка по альфа-каналу добавлена к Enemy.png и пяти спрайтам
 SpittingBat. Размеры PNG и настройки импорта сохранены.
+
+## BoneLeaper fallen pose adjustment
+
+Falling and Down now use 1.3 times the original scale (previously 1.8).

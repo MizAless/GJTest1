@@ -130,8 +130,8 @@ public static class BoneLeaperValidation
                 Require(_enemy.Health < 30 && !_telegraph.isPlaying && _telegraph.particleCount == 0,
                     "Projectile hit must knock down and immediately clear telegraph");
                 BoxCollider fallenHitbox = _actor.GetComponentInChildren<BoxCollider>();
-                Require(Vector3.Distance(fallenHitbox.transform.localScale, _standingBodyScale * 1.8f) < 0.001f,
-                    "Fallen pose must scale to 180 percent of the standing scale");
+                Require(Vector3.Distance(fallenHitbox.transform.localScale, _standingBodyScale * 1.3f) < 0.001f,
+                    "Fallen pose must scale to 130 percent of the standing scale");
                 Require(Vector3.Distance(_actor.AimPosition, fallenHitbox.bounds.center) < 0.01f,
                     "Aim point must follow the fallen body");
                 _downStarted = Time.time;

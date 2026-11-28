@@ -7,7 +7,7 @@ public enum BoneLeaperState
 
 public sealed class BoneLeaper : EnemyBehaviour
 {
-    private const float FallenPoseScale = 1.8f;
+    private const float FallenPoseScale = 1.3f;
     private const float ProvokedRoarSeconds = 0.2f;
 
     private bool IsRoaring => State == BoneLeaperState.Preparing || State == BoneLeaperState.ProvokedRoar;
