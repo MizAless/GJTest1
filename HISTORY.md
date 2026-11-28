@@ -775,6 +775,14 @@ StaticShooterAuthoring.BakeEditableScenery готовит исходную ра�
 повторной сборки, 54 декорации, параллакс и попадание. EDITABLE_WESTERN_SCENERY_BAKED,
 WESTERN_SCENERY_VALIDATION_PASSED и STATIC_SHOOTER_VALIDATION_PASSED.
 
+## Стрелок закреплён в мире
+
+Стрелок создаётся под Static western stage, его позиция задаётся один раз
+от исходного ракурса камеры. LateUpdate двигает только камеру и наводит оружие.
+Вместе с правкой сохранены пользовательская расстановка Game, Foreground.png
+и настройки импорта графики окружения. Изменения BoneLeaper не включены.
+STATIC_SHOOTER_VALIDATION_PASSED на сохранённой сцене.
+
 ## 2026-11-28 — Кривая непрозрачности патронов
 
 CombatCartridgeHudSettings задаёт Reload Opacity рядом с Cartridge Spacing. X — прогресс перезарядки, Y — доля восстановленной непрозрачности. Кривая по умолчанию повторяет прежнюю OutCubic. Проверка Unity: COMBAT_CARTRIDGE_HUD_VALIDATION_PASSED (hud-opacity.log).
