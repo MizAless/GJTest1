@@ -786,3 +786,11 @@ STATIC_SHOOTER_VALIDATION_PASSED на сохранённой сцене.
 ## 2026-11-28 — Кривая непрозрачности патронов
 
 CombatCartridgeHudSettings задаёт Reload Opacity рядом с Cartridge Spacing. X — прогресс перезарядки, Y — доля восстановленной непрозрачности. Кривая по умолчанию повторяет прежнюю OutCubic. Проверка Unity: COMBAT_CARTRIDGE_HUD_VALIDATION_PASSED (hud-opacity.log).
+
+## Процедурный грунт арены
+
+Courtyard ground XZ в Game использует ProceduralGround в Edit Mode и Play Mode.
+Размер 120 × 120, 48 × 48 сегментов, амплитуда 0.035, масштаб шума 18, seed 42.
+MeshFilter и MeshCollider используют одну сетку. GroundSurface сохраняет базовую
+высоту для крови и дропа. Слой Ignore Raycast сохраняет прежнее ручное прицеливание.
+Unity: PROCEDURAL_GROUND_EDIT_CHECK_PASSED, STATIC_SHOOTER_VALIDATION_PASSED.

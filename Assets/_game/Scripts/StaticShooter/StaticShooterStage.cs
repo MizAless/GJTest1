@@ -99,22 +99,13 @@ public sealed class StaticShooterStage : MonoBehaviour
         CreateSprite(parent, "Sunset fortress", _art.Backdrop, new Vector3(0, 38, 100), new Vector2(210, 118), -300);
         if (_art.GroundMaterial != null)
         {
-            GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = "Courtyard ground XZ";
+            var ground = new GameObject("Courtyard ground XZ");
+            ground.layer = Physics.IgnoreRaycastLayer;
             ground.transform.SetParent(parent, false);
             ground.transform.position = new Vector3(0, -0.02f, 40);
-            ground.transform.localScale = new Vector3(12, 1, 12);
+            ground.AddComponent<ProceduralGround>();
+            ground.GetComponent<MeshRenderer>().sharedMaterial = _art.GroundMaterial;
             groundSurface = ground.transform;
-            ground.GetComponent<Renderer>().sharedMaterial = _art.GroundMaterial;
-            Collider collider = ground.GetComponent<Collider>();
-            if (Application.isPlaying)
-            {
-                Destroy(collider);
-            }
-            else
-            {
-                DestroyImmediate(collider);
-            }
         }
         else
         {
