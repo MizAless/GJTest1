@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 [RequireComponent(typeof(SpriteRenderer))]
 public sealed class WesternBillboard : MonoBehaviour
@@ -11,13 +11,20 @@ public sealed class WesternBillboard : MonoBehaviour
     private void Start()
     {
         _camera = Camera.main;
-        if (_groundShadow)
+        EnsureGroundShadow();
+    }
+
+    public void EnsureGroundShadow()
+    {
+        if (!_groundShadow || transform.Find("Soft ground shadow") != null)
         {
-            Sprite sprite = GetComponent<SpriteRenderer>().sprite;
-            SpriteRenderer shadow = SoftGroundShadow.Create(transform, Vector3.up * 0.02f,
-                new Vector2(sprite.bounds.size.x * 0.8f, sprite.bounds.size.y * _shadowDepth), -250);
-            shadow.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            return;
         }
+
+        Sprite sprite = GetComponent<SpriteRenderer>().sprite;
+        SpriteRenderer shadow = SoftGroundShadow.Create(transform, Vector3.up * 0.02f,
+            new Vector2(sprite.bounds.size.x * 0.8f, sprite.bounds.size.y * _shadowDepth), -250);
+        shadow.transform.localRotation = Quaternion.Euler(90, 0, 0);
     }
 
     private void LateUpdate()

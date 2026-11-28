@@ -11,6 +11,11 @@ public static class WesternSceneryValidation
     public static void Run()
     {
         WesternPropsAuthoring.RebuildLayout();
+        RunSavedScene();
+    }
+
+    public static void RunSavedScene()
+    {
         EditorApplication.update += Inspect;
         StaticShooterValidation.RunSavedScene();
     }

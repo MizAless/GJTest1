@@ -71,9 +71,101 @@ public static class StaticShooterAuthoring
         SerializedObject serializedStage = new SerializedObject(stage);
         serializedStage.FindProperty("_art").objectReferenceValue = art;
         serializedStage.ApplyModifiedPropertiesWithoutUndo();
+        BakeScenery(stage);
         EditorSceneManager.SaveScene(stage.gameObject.scene);
         AssetDatabase.SaveAssets();
         Debug.Log("STATIC_SHOOTER_ASSETS_BUILT");
+    }
+
+    [MenuItem("Tools/Prototype/Bake editable western scenery")]
+    public static void BakeEditableScenery()
+    {
+        if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+        {
+            return;
+        }
+
+        const string gamePath = "Assets/_game/Scenes/Game.unity";
+        var scene = EditorSceneManager.OpenScene(gamePath);
+        StaticShooterStage stage = Object.FindAnyObjectByType<StaticShooterStage>();
+        BakeScenery(stage);
+        EditorSceneManager.SaveScene(scene);
+
+        // Reopen from disk: scene art must not depend on any temporary sprites.
+        EditorSceneManager.OpenScene(gamePath);
+        Transform root = Object.FindAnyObjectByType<StaticShooterStage>().transform.Find("Western scenery");
+        SpriteRenderer[] renderers = root.GetComponentsInChildren<SpriteRenderer>();
+        if (renderers.Length < 54 || renderers.Any(renderer => renderer.sprite == null))
+        {
+            throw new System.InvalidOperationException("Saved scenery is missing sprites.");
+        }
+        Debug.Log("EDITABLE_WESTERN_SCENERY_BAKED");
+    }
+
+    private static void BakeScenery(StaticShooterStage stage)
+    {
+        SerializedObject serializedStage = new SerializedObject(stage);
+        SerializedProperty groundProperty = serializedStage.FindProperty("_bakedGround");
+        if (groundProperty.objectReferenceValue != null)
+        {
+            // Keep all transforms and prefab overrides made in the scene.
+            return;
+        }
+
+        StaticShooterStage.ConfigureCamera(Camera.main);
+        StaticShooterStage.DisableLegacyRenderers();
+        foreach (GameObject root in stage.gameObject.scene.GetRootGameObjects())
+        {
+            if (root.GetComponent<Canvas>() != null)
+            {
+                root.SetActive(false);
+            }
+        }
+        Transform scenery = new GameObject("Western scenery").transform;
+        scenery.SetParent(stage.transform, false);
+        Transform ground = stage.CreateDefaultScenery(scenery, (prefab, parent) =>
+            (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent));
+        foreach (WesternBillboard billboard in scenery.GetComponentsInChildren<WesternBillboard>())
+        {
+            billboard.EnsureGroundShadow();
+        }
+        SaveGeneratedScenerySprites(scenery);
+        groundProperty.objectReferenceValue = ground;
+        serializedStage.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private static void SaveGeneratedScenerySprites(Transform scenery)
+    {
+        Sprite[] generatedSprites = scenery.GetComponentsInChildren<SpriteRenderer>()
+            .Select(renderer => renderer.sprite)
+            .Where(sprite => sprite != null && !EditorUtility.IsPersistent(sprite))
+            .Distinct()
+            .ToArray();
+        if (generatedSprites.Length == 0)
+        {
+            return;
+        }
+
+        Texture2D[] generatedTextures = generatedSprites.Select(sprite => sprite.texture)
+            .Where(texture => !EditorUtility.IsPersistent(texture)).Distinct().ToArray();
+        string path = AssetDatabase.GenerateUniqueAssetPath(ArtFolder + "/SceneScenerySprites.asset");
+        if (generatedTextures.Length == 0)
+        {
+            AssetDatabase.CreateAsset(generatedSprites[0], path);
+        }
+        else
+        {
+            AssetDatabase.CreateAsset(generatedTextures[0], path);
+            foreach (Texture2D texture in generatedTextures.Skip(1))
+            {
+                AssetDatabase.AddObjectToAsset(texture, path);
+            }
+        }
+        foreach (Sprite sprite in generatedSprites.Where(sprite => !EditorUtility.IsPersistent(sprite)))
+        {
+            AssetDatabase.AddObjectToAsset(sprite, path);
+        }
+        AssetDatabase.SaveAssets();
     }
 
     private static void BuildGroundMaterial(StaticShooterArt art)
