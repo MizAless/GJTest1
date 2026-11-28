@@ -824,3 +824,5 @@ SpittingBat. Размеры PNG и настройки импорта сохра�
 ## BoneLeaper fallen pose adjustment
 
 Falling and Down now use 1.3 times the original scale (previously 1.8).
+
+Лежачая поза клира теперь использует ×1.4 от исходного масштаба.
