@@ -19,6 +19,7 @@ public static class BoneLeaperValidation
     private static ParticleSystem _telegraph;
     private static float _time;
     private static float _downStarted;
+    private static Vector3 _standingBodyScale;
     private static Vector3 _pausePosition;
     private static Vector3 _frozenPosition;
     private static int _deaths;
@@ -120,6 +121,7 @@ public static class BoneLeaperValidation
                 Require(_actor.State == BoneLeaperState.Preparing && _actor.transform.position == _pausePosition,
                     "Pause must freeze attack timing");
                 Time.timeScale = 1;
+                _standingBodyScale = _actor.GetComponentInChildren<BoxCollider>().transform.localScale;
                 Shoot(run, 0.1f);
                 _phase = 5;
             }
@@ -127,7 +129,11 @@ public static class BoneLeaperValidation
             {
                 Require(_enemy.Health < 30 && !_telegraph.isPlaying && _telegraph.particleCount == 0,
                     "Projectile hit must knock down and immediately clear telegraph");
-                Require(_actor.AimPosition.y < 1, "Aim point must follow the fallen body");
+                BoxCollider fallenHitbox = _actor.GetComponentInChildren<BoxCollider>();
+                Require(Vector3.Distance(fallenHitbox.transform.localScale, _standingBodyScale * 1.8f) < 0.001f,
+                    "Fallen pose must scale to 180 percent of the standing scale");
+                Require(Vector3.Distance(_actor.AimPosition, fallenHitbox.bounds.center) < 0.01f,
+                    "Aim point must follow the fallen body");
                 _downStarted = Time.time;
                 _phase = 6;
             }
@@ -141,6 +147,8 @@ public static class BoneLeaperValidation
             {
                 Require(Time.time - _downStarted < 1.18f, "Repeated hit extended knockdown");
                 Require(_enemy.Health <= 28, "Fallen target must remain hittable");
+                Require(Vector3.Distance(_actor.GetComponentInChildren<BoxCollider>().transform.localScale,
+                    _standingBodyScale) < 0.001f, "Rising pose must restore the standing scale");
                 _phase = 8;
             }
             else if (_phase == 8 && _actor.State == BoneLeaperState.Leaping)

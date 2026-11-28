@@ -7,6 +7,7 @@ public enum BoneLeaperState
 
 public sealed class BoneLeaper : EnemyBehaviour
 {
+    private const float FallenPoseScale = 1.8f;
     private const float ProvokedRoarSeconds = 0.2f;
 
     private bool IsRoaring => State == BoneLeaperState.Preparing || State == BoneLeaperState.ProvokedRoar;
@@ -28,6 +29,7 @@ public sealed class BoneLeaper : EnemyBehaviour
     private Vector3 _jumpStart;
     private Vector3 _jumpEnd;
     private Sprite _currentSprite;
+    private Vector3 _standingVisualScale;
 
     public BoneLeaperState State { get; private set; }
     public BoneLeaperSettings Settings => _settings;
@@ -37,6 +39,7 @@ public sealed class BoneLeaper : EnemyBehaviour
 
     public override void Initialize(Enemy owner, Transform target)
     {
+        _standingVisualScale = _visual.transform.localScale;
         _owner = owner;
         _target = target;
         _health = target != null ? target.GetComponent<PlayerHealth>() : null;
@@ -279,6 +282,9 @@ public sealed class BoneLeaper : EnemyBehaviour
                 pose = _settings.Attack;
                 break;
         }
+        bool isFallen = State == BoneLeaperState.Falling || State == BoneLeaperState.Down;
+        _visual.transform.localScale = _standingVisualScale * (isFallen ? FallenPoseScale : 1f);
+
         if (pose == null || pose == _currentSprite)
         {
             return;
