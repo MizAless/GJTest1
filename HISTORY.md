@@ -794,3 +794,11 @@ Courtyard ground XZ в Game использует ProceduralGround в Edit Mode �
 MeshFilter и MeshCollider используют одну сетку. GroundSurface сохраняет базовую
 высоту для крови и дропа. Слой Ignore Raycast сохраняет прежнее ручное прицеливание.
 Unity: PROCEDURAL_GROUND_EDIT_CHECK_PASSED, STATIC_SHOOTER_VALIDATION_PASSED.
+
+## Буфер ввода стрельбы
+
+Shooter запоминает одно нажатие пробела или ЛКМ вне UI во время интервала
+между выстрелами и исполняет его в первый доступный кадр. При пустом барабане,
+перезарядке или выходе из боя очередь очищается. TryFire остаётся мгновенной
+попыткой для программных вызовов.
+Unity: SHOT_CADENCE_VALIDATION_PASSED.

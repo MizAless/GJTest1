@@ -31,6 +31,7 @@ public class Shooter : MonoBehaviour
     private float _shootForce = 150;
     [SerializeField, Min(0)] private float _shotInterval = 0.15f;
     private float _nextShotTime;
+    private bool _shotBuffered;
     private int _activeShots;
     private int _launchingShots;
     private int _startedShots;
@@ -172,9 +173,31 @@ public class Shooter : MonoBehaviour
         }
         if (_shootVFX != null && StaticShooterStage.Instance == null) { _shootVFX.transform.rotation=Quaternion.LookRotation(direction); _shootVFX.Play(); }
     }
-    void Update()
+    private void Update()
     {
-        bool pointer = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        if ((Input.GetMouseButtonDown(0)&&!pointer)||Input.GetKeyDown(KeyCode.Space)) TryFire();
+        bool combatActive = RunDirector.Instance == null || RunDirector.Instance.CombatActive;
+        if (!combatActive || _bulletContainer.IsReloading || _bulletContainer.BulletsRemaining == 0)
+        {
+            _shotBuffered = false;
+            return;
+        }
+
+        bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        bool firePressed = Input.GetKeyDown(KeyCode.Space) || (Input.GetMouseButtonDown(0) && !pointerOverUi);
+        if (firePressed)
+        {
+            _shotBuffered = true;
+        }
+
+        if (_shotBuffered && Time.time >= _nextShotTime)
+        {
+            _shotBuffered = false;
+            TryFire();
+        }
+    }
+
+    private void OnDisable()
+    {
+        _shotBuffered = false;
     }
 }
