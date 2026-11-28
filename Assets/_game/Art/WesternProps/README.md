@@ -1,5 +1,20 @@
 ﻿# Western environment props
 
+## Current set
+
+Ten replacement sprites retain the original GUIDs, canvas sizes and placement.
+Fifteen additional sprites are ready for manual placement: four crate
+configurations, three columns, a low wall, a stone arch, rubble, wide grass,
+grass with rubble, a tipped barrel, a broken fence and a left-facing lantern.
+
+To reuse the current parallax and shadow setup, duplicate an existing prop,
+assign the new sprite in its Sprite Renderer, and adjust scale and shadow.
+The new sprites use point filtering and a bottom pivot. The art was generated
+in imagegen as a 4×4 sheet and a 3×3 sheet using the western arena and
+gunslinger as style references, then split by cell and trimmed using alpha. The freestanding banner was generated separately so the post meets the ground.
+
+## Original layout and generation notes
+
 Ten final PNG sprites generated with built-in imagegen on 2026-11-08, using the user supplied western ruins image as aesthetic reference. Source pixels and alpha are unchanged. The three -v2 assets replace rejected first attempts; rejected art is not included in Assets. Point filtering, alpha-based ground pivots, upright Y-axis rotation and soft XZ shadows provide an editable perspective scene.
 
 The game instantiates `Prefabs/StaticShooter/WesternScenery.prefab` from `StaticShooterArt.WesternSceneryPrefab`. Its 54 objects occupy several depth planes: four houses, lantern post, two banners, three fences, two platforms, three barrels, three boulders, 24 grass clumps and 12 pebble groups. Scenery has no colliders. Central combat lane remains open. Existing background/frame art is retained.
