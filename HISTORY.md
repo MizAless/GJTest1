@@ -774,3 +774,7 @@ StaticShooterAuthoring.BakeEditableScenery готовит исходную ра�
 Проверено: повторное открытие Game с сохранёнными спрайтами, Play Mode без
 повторной сборки, 54 декорации, параллакс и попадание. EDITABLE_WESTERN_SCENERY_BAKED,
 WESTERN_SCENERY_VALIDATION_PASSED и STATIC_SHOOTER_VALIDATION_PASSED.
+
+## 2026-11-28 — Кривая непрозрачности патронов
+
+CombatCartridgeHudSettings задаёт Reload Opacity рядом с Cartridge Spacing. X — прогресс перезарядки, Y — доля восстановленной непрозрачности. Кривая по умолчанию повторяет прежнюю OutCubic. Проверка Unity: COMBAT_CARTRIDGE_HUD_VALIDATION_PASSED (hud-opacity.log).

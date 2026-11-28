@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
 using UnityEngine.UI;
@@ -195,7 +195,9 @@ public sealed class CombatCartridgeHud : MonoBehaviour
     {
         float now = Time.unscaledTime;
         float blend = 1f - Mathf.Exp(-22f * Time.unscaledDeltaTime);
-        float reloadVisibility = DOVirtual.EasedValue(0f, 1f, _drum.ReloadProgress, Ease.OutCubic);
+        float reloadVisibility = _settings != null
+            ? _settings.EvaluateReloadOpacity(_drum.ReloadProgress)
+            : CombatCartridgeHudSettings.DefaultReloadOpacity(_drum.ReloadProgress);
         float flashProgress = (now - _reloadFlashStarted) / ReloadFlashSeconds;
         float flash = flashProgress >= 0f && flashProgress < 1f ? 0.48f * Mathf.Sin(Mathf.PI * flashProgress) : 0f;
         for (int index = 0; index < _slots.Length; index++)
@@ -257,7 +259,7 @@ public sealed class CombatCartridgeHud : MonoBehaviour
         Color rendered = Color.Lerp(slot.Cartridge.color, tint, blend);
         if (_drum.IsReloading)
         {
-            rendered.a = Mathf.Max(rendered.a, tint.a);
+            rendered.a = tint.a;
         }
         slot.Cartridge.color = rendered;
 
