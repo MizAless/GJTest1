@@ -102,6 +102,33 @@ public static class StaticShooterAuthoring
         Debug.Log("EDITABLE_WESTERN_SCENERY_BAKED");
     }
 
+    [MenuItem("Tools/Prototype/Bake western prop shadows")]
+    public static void BakeWesternPropShadows()
+    {
+        if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+        {
+            return;
+        }
+
+        var scene = EditorSceneManager.OpenScene("Assets/_game/Scenes/Game.unity");
+        Transform scenery = Object.FindAnyObjectByType<StaticShooterStage>().transform.Find("Western scenery");
+        int count = 0;
+        foreach (WesternBillboard billboard in scenery.GetComponentsInChildren<WesternBillboard>())
+        {
+            billboard.EnsureGroundShadow();
+            if (billboard.transform.Find("Shadow") != null)
+            {
+                count++;
+            }
+        }
+
+        if (count == 0 || !EditorSceneManager.SaveScene(scene))
+        {
+            throw new System.InvalidOperationException("Western prop shadows could not be saved.");
+        }
+        Debug.Log("WESTERN_PROP_SHADOWS_BAKED: " + count);
+    }
+
     private static void BakeScenery(StaticShooterStage stage)
     {
         SerializedObject serializedStage = new SerializedObject(stage);

@@ -100,7 +100,7 @@ public static class StaticShooterValidation
                 Require(G.Enemies.Sum(enemy => enemy.Health) < _initialHealth, "3D projectile must damage an enemy.");
                 stage.SetAutoAim(false);
                 Require(UnityEngine.Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None)
-                    .Count(renderer => renderer.name == "Soft ground shadow") >= 8, "Actor and scenery shadows missing.");
+                    .Count(renderer => renderer.name == "Soft ground shadow" || renderer.name == "Shadow") >= 8, "Actor and scenery shadows missing.");
                 int index = 0;
                 foreach (Enemy enemy in G.Enemies.ToArray())
                 {
