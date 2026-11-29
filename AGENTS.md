@@ -42,7 +42,7 @@
 - Пол сцены использует `WoodFloorJoints` для смещённых стыков досок.
 - `PixelUiTheme` автоматически назначает uGUI-текстам кириллический `Resources/Fonts/m6x11cyrillic.ttf` (Daniel Linssen / Natto Games, использование с атрибуцией). `WavyUpgradeText` двигает буквы по синусоиде на unscaledTime, сохраняя цвета и UV. Маркер `UpgradeTextMotionScope` подключает волну к панели; корни Reward screen и Bandolier upgrades распознаются автоматически. Код и инструкция — `Scripts/PixelUI/`; проверка — `PixelUiValidation.Run`. Полоски HP врагов закреплены слева, убывает правый край.
 
-В 3D первый участок выстрела и пробитие считаются хитсканом до 150 ед. с отдельным затухающим трейсером. После рикошета снаряд летит со скоростью Bullet._ricochetSpeed (50 ед./с). Shooter._shootForce (150 ед./с) используется в старых 2D-сценах. Проверка — ProjectileSpeedValidation.Run.
+В 3D первый участок выстрела и пробитие считаются хитсканом до 150 ед. с коротким визуальным трейсером, который летит со скоростью 500 ед./с. После рикошета снаряд летит со скоростью Bullet._ricochetSpeed (50 ед./с). Shooter._shootForce (150 ед./с) используется в старых 2D-сценах. Проверка — ProjectileSpeedValidation.Run.
 
 ## Браузерная лаборатория
 

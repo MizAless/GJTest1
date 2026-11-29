@@ -8,6 +8,8 @@ public class EnemySpawner : MonoBehaviour
     [SerializeField] private Enemy _enemyPrefab;
     [SerializeField] private float _spawnRadius = 7;
     [SerializeField] private Transform _spawnPoint;
+    [SerializeField] private Transform[] _roadSpawnPoints;
+    private int _nextRoadSpawn;
     private const float RowSpacing = 0.8f;
     private const float ColumnAngle = 14f;
     private const int OrdinaryHealth = 30;
@@ -43,6 +45,7 @@ public class EnemySpawner : MonoBehaviour
         }
         int laneRotation = _spawnedGroups % LaneCount;
         _spawnedGroups++;
+        bool canUseRoadSpawn = StaticShooterStage.Instance != null && _spawnedGroups > 1;
         int[] selected = SelectMembers(health, reduceOrdinary, out Enemy[] prefabs);
         float baseAngle = Random.value * 360f;
         int rows = Mathf.CeilToInt((float)health.Length / columns);
@@ -62,7 +65,19 @@ public class EnemySpawner : MonoBehaviour
                 position = new Vector3(-6.5f + lane * 6.5f + Random.Range(-0.4f, 0.4f),
                     0, 19 + index / LaneCount * 3.5f);
             }
+            Transform roadEntry = null;
+            if (canUseRoadSpawn && health[index] == OrdinaryHealth && prefabs[index] == _enemyPrefab
+                && TryGetRoadSpawn(out Transform sideSpawn, out roadEntry))
+            {
+                position = sideSpawn.position;
+                canUseRoadSpawn = false;
+            }
+
             Enemy enemy = Instantiate(prefabs[index], position, Quaternion.identity);
+            if (roadEntry != null)
+            {
+                enemy.SetRoadEntry(roadEntry.position);
+            }
             enemy.Configure(health[index]);
             if (StaticShooterStage.Instance != null)
             {
@@ -79,6 +94,30 @@ public class EnemySpawner : MonoBehaviour
             }
         }
         IsSpawning = false;
+    }
+
+    private bool TryGetRoadSpawn(out Transform spawn, out Transform entry)
+    {
+        spawn = null;
+        entry = null;
+        if (_roadSpawnPoints == null || _roadSpawnPoints.Length == 0)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < _roadSpawnPoints.Length; i++)
+        {
+            Transform candidate = _roadSpawnPoints[_nextRoadSpawn];
+            _nextRoadSpawn = (_nextRoadSpawn + 1) % _roadSpawnPoints.Length;
+            if (candidate != null && candidate.childCount > 0)
+            {
+                spawn = candidate;
+                entry = candidate.GetChild(0);
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private int[] SelectMembers(int[] health, bool reduceOrdinary, out Enemy[] prefabs)

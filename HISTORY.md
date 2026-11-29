@@ -875,3 +875,14 @@ Unity: PROJECTILE_SPEED_VALIDATION_PASSED, COMBAT_PRESENTATION_VALIDATION_PASSED
 Вспышка состоит из яркого ядра, янтарного свечения, вытянутых языков пламени
 и искр. Параметры каждого слоя доступны в префабе Revolver.
 Unity: PHYSICAL_BLOOD_VALIDATION_PASSED.
+
+## Боковые точки спавна и движущийся трейсер
+
+Четыре маркера из бочек переведены в невидимые Road spawn routes в Game.
+Высота появления приведена к уровню арены. Со второй группы один обычный враг
+за группу использует очередной маркер, проходит через его Road entry и после
+этого идёт к игроку. Остальные враги сохраняют прежний спавн.
+
+Первый хит по-прежнему считается сразу. Визуальный трейсер длиной до 1.4 ед.
+летит к точке попадания со скоростью 500 ед./с. Рикошеты остаются снарядами.
+Unity: ROAD_SPAWN_VALIDATION_PASSED. The route markers are saved in the local Game.unity alongside pending scene edits.

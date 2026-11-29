@@ -113,6 +113,13 @@ public class Enemy : MonoBehaviour
         SpawnGroup = run != null ? run.Pack : 0;
     }
 
+    private Vector3? _roadEntry;
+
+    public void SetRoadEntry(Vector3 entry)
+    {
+        _roadEntry = entry;
+    }
+
     public void Configure(int health)
     {
         BindEconomy();
@@ -161,10 +168,28 @@ public class Enemy : MonoBehaviour
         {
             _knockback.y = 0;
         }
-        if (Vector3.Distance(transform.position,_player.position) > .65f)
-            transform.position = Vector3.MoveTowards(transform.position,_player.position,speed*Time.deltaTime);
+        MoveTowardsPlayer(speed * Time.deltaTime);
         transform.position += _knockback * Time.deltaTime; _knockback = Vector3.Lerp(_knockback,Vector3.zero,12*Time.deltaTime);
     }
+    private void MoveTowardsPlayer(float movement)
+    {
+        if (_roadEntry.HasValue)
+        {
+            Vector3 entry = _roadEntry.Value;
+            transform.position = Vector3.MoveTowards(transform.position, entry, movement);
+            if ((transform.position - entry).sqrMagnitude < 0.01f)
+            {
+                _roadEntry = null;
+            }
+            return;
+        }
+
+        if (Vector3.Distance(transform.position, _player.position) > 0.65f)
+        {
+            transform.position = Vector3.MoveTowards(transform.position, _player.position, movement);
+        }
+    }
+
     private void TryContactAttack()
     {
         if (Frozen || Time.time < _nextContactAttack || (_player.position - transform.position).sqrMagnitude > 0.8f * 0.8f)

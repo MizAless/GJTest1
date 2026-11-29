@@ -10,6 +10,8 @@ public sealed class ProjectileVisual : MonoBehaviour
     [SerializeField] private ParticleSystem _sparks;
     [SerializeField, Min(0.01f)] private float _diameter = 0.10f;
     [SerializeField, Min(1)] private float _minimumPixels = 5;
+    private const float TracerSpeed = 500f;
+    private const float TracerLength = 1.4f;
     private Color _color;
     public TrailRenderer Trail => _trail;
 
@@ -26,17 +28,22 @@ public sealed class ProjectileVisual : MonoBehaviour
         line.sortingOrder = _trail.sortingOrder;
         line.positionCount = 2;
         line.SetPosition(0, start);
-        line.SetPosition(1, end);
+        line.SetPosition(1, start);
         line.startWidth = 0.036f;
         line.endWidth = 0.012f;
         Color flash = Color.Lerp(color, Color.white, 0.45f);
         line.startColor = new Color(flash.r, flash.g, flash.b, 0.85f);
         line.endColor = new Color(color.r, color.g, color.b, 0.5f);
-        DOVirtual.Float(1f, 0f, 0.12f, opacity =>
+        float distance = Vector3.Distance(start, end);
+        Vector3 direction = (end - start) / distance;
+        float travel = distance + TracerLength;
+        DOVirtual.Float(0f, travel, travel / TracerSpeed, progress =>
         {
-            line.startColor = new Color(flash.r, flash.g, flash.b, opacity * 0.85f);
-            line.endColor = new Color(color.r, color.g, color.b, opacity * 0.5f);
-        }).SetEase(Ease.OutQuad).SetLink(trace).OnComplete(() => Destroy(trace));
+            float head = Mathf.Min(progress, distance);
+            float tail = Mathf.Clamp(progress - TracerLength, 0f, distance);
+            line.SetPosition(0, start + direction * head);
+            line.SetPosition(1, start + direction * tail);
+        }).SetEase(Ease.Linear).SetLink(trace).OnComplete(() => Destroy(trace));
     }
 
     public void Initialize(CombatProfile profile)
