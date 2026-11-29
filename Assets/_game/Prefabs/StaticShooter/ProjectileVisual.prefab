@@ -74,7 +74,7 @@ TrailRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 149
-  m_Time: 0.2
+  m_Time: 0.12
   m_PreviewTimeScale: 1
   m_Parameters:
     serializedVersion: 3
@@ -5111,8 +5111,8 @@ MonoBehaviour:
   _core: {fileID: 5277222822776586838}
   _trail: {fileID: 8897790858418438955}
   _sparks: {fileID: 1746137791234757547}
-  _diameter: 0.2
-  _minimumPixels: 9
+  _diameter: 0.1
+  _minimumPixels: 5
 --- !u!1 &8378305284670858488
 GameObject:
   m_ObjectHideFlags: 0

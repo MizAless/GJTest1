@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using DG.Tweening;
+using UnityEngine;
 
 // Camera-facing core plus a persistent swept trail keeps fast shots readable at range.
 public sealed class ProjectileVisual : MonoBehaviour
@@ -7,21 +8,51 @@ public sealed class ProjectileVisual : MonoBehaviour
     [SerializeField] private SpriteRenderer _core;
     [SerializeField] private TrailRenderer _trail;
     [SerializeField] private ParticleSystem _sparks;
-    [SerializeField, Min(0.01f)] private float _diameter = 0.20f;
-    [SerializeField, Min(1)] private float _minimumPixels = 9;
+    [SerializeField, Min(0.01f)] private float _diameter = 0.10f;
+    [SerializeField, Min(1)] private float _minimumPixels = 5;
     private Color _color;
     public TrailRenderer Trail => _trail;
+
+    public void DrawHitscan(Vector3 start, Vector3 end, Color color)
+    {
+        if ((end - start).sqrMagnitude < 0.001f)
+        {
+            return;
+        }
+
+        var trace = new GameObject("Hitscan tracer", typeof(LineRenderer));
+        LineRenderer line = trace.GetComponent<LineRenderer>();
+        line.sharedMaterial = _core.sharedMaterial;
+        line.sortingOrder = _trail.sortingOrder;
+        line.positionCount = 2;
+        line.SetPosition(0, start);
+        line.SetPosition(1, end);
+        line.startWidth = 0.036f;
+        line.endWidth = 0.012f;
+        Color flash = Color.Lerp(color, Color.white, 0.45f);
+        line.startColor = new Color(flash.r, flash.g, flash.b, 0.85f);
+        line.endColor = new Color(color.r, color.g, color.b, 0.5f);
+        DOVirtual.Float(1f, 0f, 0.12f, opacity =>
+        {
+            line.startColor = new Color(flash.r, flash.g, flash.b, opacity * 0.85f);
+            line.endColor = new Color(color.r, color.g, color.b, opacity * 0.5f);
+        }).SetEase(Ease.OutQuad).SetLink(trace).OnComplete(() => Destroy(trace));
+    }
 
     public void Initialize(CombatProfile profile)
     {
         _color = profile.Color;
-        _glow.color = new Color(_color.r, _color.g, _color.b, 0.85f);
+        _glow.color = new Color(_color.r, _color.g, _color.b, 0.4f);
         _core.color = new Color(1, 0.98f, 0.86f, 1);
         _trail.startColor = _color;
         _trail.endColor = new Color(_color.r, _color.g, _color.b, 0);
         ParticleSystem.MainModule main = _sparks.main;
         main.startColor = _color;
-        _sparks.Play();
+        if (profile.Properties.Burn > 0 || profile.Properties.Poison > 0 || profile.Properties.Chill > 0
+            || profile.Properties.Bleed > 0 || profile.Properties.Puncture > 0)
+        {
+            _sparks.Play();
+        }
         UpdateScale();
     }
 
@@ -44,8 +75,8 @@ public sealed class ProjectileVisual : MonoBehaviour
         _core.transform.rotation = camera.transform.rotation;
         _glow.transform.rotation = camera.transform.rotation;
         _core.transform.localScale = Vector3.one * diameter;
-        _glow.transform.localScale = Vector3.one * diameter * 2.4f;
-        _trail.widthMultiplier = diameter * 0.7f;
+        _glow.transform.localScale = Vector3.one * diameter * 1.6f;
+        _trail.widthMultiplier = diameter * 0.45f;
     }
 
     public void Release()

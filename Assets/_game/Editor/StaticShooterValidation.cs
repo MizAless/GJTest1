@@ -10,7 +10,6 @@ public static class StaticShooterValidation
     private static int _phase;
     private static float _phaseTime;
     private static Enemy _target;
-    private static float _initialHealth;
     private static Vector3 _initialPosition;
     private static bool _ready;
 
@@ -89,15 +88,16 @@ public static class StaticShooterValidation
                 }
                 run.Drum.Rebuild();
                 stage.SetAutoAim(true);
-                _initialHealth = G.Enemies.Sum(enemy => enemy.Health);
-                run.Shooter.TryFire();
+                float healthBeforeShot = G.Enemies.Sum(enemy => enemy.Health);
+                Require(run.Shooter.TryFire(), "Shot must start in combat.");
+                Require(G.Enemies.Sum(enemy => enemy.Health) < healthBeforeShot,
+                    "First 3D hit must damage an enemy immediately.");
                 _phaseTime = Time.time;
                 _phase = 2;
                 return;
             }
             if (_phase == 2 && Time.time - _phaseTime > 1.2f)
             {
-                Require(G.Enemies.Sum(enemy => enemy.Health) < _initialHealth, "3D projectile must damage an enemy.");
                 stage.SetAutoAim(false);
                 Require(UnityEngine.Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None)
                     .Count(renderer => renderer.name == "Soft ground shadow" || renderer.name == "Shadow") >= 8, "Actor and scenery shadows missing.");

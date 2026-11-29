@@ -11,7 +11,7 @@ public static class CombatPresentationValidation
     public static void Run()
     {
         EditorApplication.update += Check;
-        StaticShooterValidation.Run();
+        StaticShooterValidation.RunSavedScene();
     }
 
     private static void Check()
@@ -43,6 +43,9 @@ public static class CombatPresentationValidation
             Require(Mathf.Abs(edge - newEdge) < 0.001f, "Left edge of health fill must stay anchored.");
             RevolverVisual weapon = StaticShooterStage.Instance.Weapon;
             Require(weapon.GetComponentInParent<GunslingerVisual>() != null, "Weapon must attach to character prefab.");
+            Require(weapon.GetComponentsInChildren<SpriteRenderer>().Length == 1
+                && weapon.GetComponentInChildren<MeshRenderer>() == null,
+                "Revolver must use just one sprite with no supporting mesh.");
             weapon.AimAt(enemy.AimPosition, Vector3.up);
             Require(Vector3.Dot(weapon.Muzzle.forward, (enemy.AimPosition - weapon.Muzzle.position).normalized) > 0.999f,
                 "Muzzle must point along the actual 3D shot direction.");
@@ -60,6 +63,8 @@ public static class CombatPresentationValidation
                 profile.Apply(properties);
                 visual.Initialize(profile);
             }
+            art.ProjectilePrefab.GetComponent<ProjectileVisual>()
+                .DrawHitscan(weapon.Muzzle.position, enemy.AimPosition, Color.yellow);
             CaptureEffects();
             _checked = true;
             Debug.Log("COMBAT_PRESENTATION_VALIDATION_PASSED: HP fractions/anchored edge/sorting, nested prefabs, 3D muzzle alignment, three readable projectile profiles");

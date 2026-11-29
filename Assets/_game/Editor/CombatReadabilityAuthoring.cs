@@ -86,26 +86,10 @@ public static class CombatReadabilityAuthoring
         }
         GameObject root = new GameObject("Revolver", typeof(RevolverVisual));
         Transform visual = Child(root.transform, "Visual recoil");
-        GameObject block = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        block.name = "Sprite support block";
-        block.transform.SetParent(visual, false);
-        block.transform.localPosition = new Vector3(0, 0, 0.28f);
-        block.transform.localScale = new Vector3(0.085f, 0.1f, 0.56f);
-        Object.DestroyImmediate(block.GetComponent<Collider>());
-        Material steel = new Material(Shader.Find("Unlit/Color"));
-        steel.color = new Color(0.24f, 0.25f, 0.27f);
-        AssetDatabase.CreateAsset(steel, Folder + "/Steel.mat");
-        block.GetComponent<Renderer>().sharedMaterial = steel;
-        for (int side = 0; side < 2; side++)
-        {
-            SpriteRenderer image = Sprite(visual, side == 0 ? "Left sprite" : "Right sprite", art.Revolver, 220);
-            image.transform.localPosition = new Vector3(side == 0 ? -0.045f : 0.045f, -0.16f, 0);
-            image.transform.localRotation = Quaternion.Euler(0, side == 0 ? -90 : 90, 0);
-            image.flipX = side != 0;
-            image.transform.localScale = new Vector3(0.8f / art.Revolver.bounds.size.x, 0.53f / art.Revolver.bounds.size.y, 1);
-        }
+        SpriteRenderer image = Sprite(visual, "Revolver sprite", art.Revolver, 220);
+        image.transform.localScale = new Vector3(0.8f / art.Revolver.bounds.size.x, 0.53f / art.Revolver.bounds.size.y, 1);
         Transform muzzle = Child(root.transform, "Muzzle");
-        muzzle.localPosition = Vector3.forward * 0.65f;
+        muzzle.localPosition = new Vector3(0.61f, 0.225f, 0);
         ParticleSystem flash = Particles(muzzle, "Muzzle flash", true);
         Bind(root.GetComponent<RevolverVisual>(), "_visual", visual);
         Bind(root.GetComponent<RevolverVisual>(), "_muzzle", muzzle);
@@ -126,7 +110,7 @@ public static class CombatReadabilityAuthoring
         SpriteRenderer core = Sprite(root.transform, "Core", _disc, 151);
         TrailRenderer trail = Child(root.transform, "Trail").gameObject.AddComponent<TrailRenderer>();
         trail.sharedMaterial = _particles;
-        trail.time = 0.2f;
+        trail.time = 0.12f;
         trail.minVertexDistance = 0.04f;
         trail.sortingOrder = 149;
         trail.widthCurve = AnimationCurve.Linear(0, 1, 1, 0);

@@ -37,16 +37,14 @@ or navigation around scenery. Scenery is visual; the combat field stays open.
 ## Combat presentation prefabs
 
 `Prefabs/StaticShooter/Gunslinger.prefab`: body sprite and editable HandSocket.
-`Revolver.prefab`: local +Z is the barrel axis, Muzzle is the shot origin;
-a narrow block and two side sprites replace a full 3D model. Visual recoil is
-separate from the aiming root. Move HandSocket to adjust the grip. The stage
-instantiates the weapon under that socket and aims its root in world space.
+`Revolver.prefab`: one camera-facing sprite on the HandSocket with visual
+recoil. Sprite Muzzle Offset places the muzzle at the tip of that sprite.
+The muzzle rotates independently to aim the shot and flash in world space.
 
-`ProjectileVisual.prefab`: camera-facing bright core and glow, colored trail and
-status sparks. Diameter and Minimum Pixels control visibility at distance;
-Trail time/width and particle settings are editable in the prefab. Visual size
-does not increase the collision radius. Speed is 1.4 times the 2D baseline,
-reduced from the old 3x speed. The trail survives impact for its configured time.
+The first 3D segment deals damage immediately, including piercing hits, and
+leaves a short fading line. After a ricochet, `ProjectileVisual.prefab` displays
+a compact moving core, glow, colored trail and status sparks. Its visual size
+does not change the collision radius.
 
 HP backgrounds and fills have distinct render orders, a small depth gap and
 camera-facing orientation. Actual HP fraction drives only fill width, with a
@@ -77,7 +75,7 @@ The plane reference is supplied on spawn; it cannot be previewed against the
 scene floor from an isolated Prefab Stage. Enemy cleanup follows blood lifetime
 instead of deleting the effect after one or two seconds.
 
-Revolver.prefab keeps the muzzle anchor at Z=0.58, just beyond the support barrel.
+The muzzle anchor follows the tip of the revolver sprite.
 Its small flash emitter is another 0.035 forward, emits three 0.09–0.15-unit
 particles and lasts 25–50 ms. Local simulation keeps the short flash attached to
 the weapon. PhysicalBloodAuthoring.Build explicitly updates these assets;

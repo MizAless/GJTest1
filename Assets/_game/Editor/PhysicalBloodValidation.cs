@@ -73,7 +73,7 @@ public static class PhysicalBloodValidation
                 Require(_blood.main.simulationSpace == ParticleSystemSimulationSpace.World && _blood.main.gravityModifier.constant > 0, "Missing world gravity.");
                 ParticleSystem flash = stage.Weapon.Muzzle.GetComponentInChildren<ParticleSystem>();
                 Require(flash.main.startSize.constantMax <= 0.16f && flash.main.startLifetime.constantMax <= 0.055f, "Muzzle flash is still too large/long.");
-                Require(stage.Weapon.Muzzle.localPosition.z >= 0.56f && flash.transform.localPosition.z > 0, "Flash must sit beyond the barrel.");
+                Require(flash.transform.localPosition.z > 0, "Flash must sit in front of the muzzle anchor.");
                 stage.SetAutoAim(true);
                 stage.Weapon.AimAt(G.Enemies.First().AimPosition, Camera.main.transform.up);
                 stage.Weapon.Fire();

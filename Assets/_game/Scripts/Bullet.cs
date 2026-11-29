@@ -5,6 +5,9 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody2D))]
 public class Bullet : MonoBehaviour
 {
+    private const float HitscanRange = 150f;
+    private const float CastRadius = 0.045f;
+
     [SerializeField] private List<ParticleSystem> _vfxs = new List<ParticleSystem>();
     [SerializeField, Min(0), Tooltip("World units per second after each ricochet.")]
     private float _ricochetSpeed = 50;
@@ -58,7 +61,19 @@ public class Bullet : MonoBehaviour
                     effect.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 }
             }
-            CreateTracer();
+            Vector3 start = transform.position;
+            _velocity = Vector3.zero;
+            Sweep(start, direction.normalized, HitscanRange);
+            ProjectileVisual projectile = StaticShooterStage.Instance.ProjectilePrefab;
+            projectile.DrawHitscan(start, transform.position, profile.Color);
+            if (!_destroying && Speed > 0f)
+            {
+                CreateTracer();
+            }
+            else
+            {
+                Finish();
+            }
         }
         else
         {
@@ -103,15 +118,21 @@ public class Bullet : MonoBehaviour
         {
             return;
         }
-        Vector3 from = transform.position;
-        float distance = _velocity.magnitude * Time.deltaTime;
-        Vector3 direction = _velocity.normalized;
-        RaycastHit[] hits = Physics.SphereCastAll(from, 0.045f, direction, distance,
+        float distance = Speed * Time.deltaTime;
+        if (distance > 0f)
+        {
+            Sweep(transform.position, _velocity.normalized, distance);
+        }
+    }
+
+    private void Sweep(Vector3 from, Vector3 direction, float distance)
+    {
+        RaycastHit[] hits = Physics.SphereCastAll(from, CastRadius, direction, distance,
             ~0, QueryTriggerInteraction.Collide).OrderBy(hit => hit.distance).ToArray();
         foreach (RaycastHit hit in hits)
         {
             Enemy enemy = hit.collider.GetComponentInParent<Enemy>();
-            if (enemy != null && !_visited.Contains(enemy.GetInstanceID()))
+            if (enemy != null && enemy.IsAlive && !_visited.Contains(enemy.GetInstanceID()))
             {
                 transform.position = hit.point;
                 int trajectoryBeforeHit = _trajectoryVersion;

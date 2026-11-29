@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -9,7 +8,6 @@ using Object = UnityEngine.Object;
 
 public static class ProjectileSpeedValidation
 {
-    private static readonly MethodInfo BulletUpdate = typeof(Bullet).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic);
     private static bool _oldOptionsEnabled;
     private static EnterPlayModeOptions _oldOptions;
     private static double _started;
@@ -82,27 +80,19 @@ public static class ProjectileSpeedValidation
                 }
                 Physics.SyncTransforms();
                 Launch(run, new AmmoProperties { Pierce = 2 }, new Vector3(0, 1.4f, 0));
-                Require(Mathf.Approximately(_bullet.Speed, 150), "Saved scene must launch at exactly 150 units/s");
-                _phase = 1;
-            }
-            else if (_phase == 1)
-            {
-                if (_context.Hits < 3)
-                {
-                    Require(_bullet != null && Mathf.Approximately(_bullet.Speed, 150), "Piercing must preserve launch speed");
-                    return;
-                }
+                Require(_context.Hits == 3, "Piercing must resolve all three hits before launch returns");
+                Require(Object.FindObjectsByType<LineRenderer>(FindObjectsSortMode.None)
+                    .Any(line => line.name == "Hitscan tracer" && line.positionCount == 2),
+                    "Instant damage must still leave a visible shot path");
                 Require(_targets.All(enemy => Mathf.Approximately(enemy.Health, 20)),
-                    "Fast projectile must hit all three aligned enemies without tunneling");
+                    "Hitscan must damage each aligned enemy exactly once");
                 for (int index = 0; index < _targets.Length; index++)
                 {
-                    _targets[index].transform.position = new Vector3(0, 0, 10 + index * 0.6f);
+                    _targets[index].transform.position = new Vector3(0, 0, 10 + index * 6f);
                 }
                 Physics.SyncTransforms();
                 Launch(run, new AmmoProperties { Ricochet = 2 }, new Vector3(0, 1.4f, 9.75f));
-                // A single long initial sweep overlaps several targets. Only its first hit belongs to 150 m/s.
-                BulletUpdate.Invoke(_bullet, null);
-                Require(_context.Hits == 1, "Collinear bounce reused the old 150 m/s sweep");
+                Require(_context.Hits == 1, "Only the first hit should resolve before the moving ricochet");
                 Require(Mathf.Approximately(_bullet.Speed, 50), "First bounce must immediately use 50 units/s");
                 _phase = 2;
             }
@@ -117,7 +107,7 @@ public static class ProjectileSpeedValidation
                 {
                     Require(_sawSecondBounce, "Second bounce was not observed");
                     Require(_targets.All(enemy => Mathf.Approximately(enemy.Health, 10)), "Ricochet damage or visited targets changed");
-                    Debug.Log("PROJECTILE_SPEED_VALIDATION_PASSED: saved launch 150, swept piercing, first/second ricochet 50, collinear sweep invalidation, exactly one hit per target");
+                    Debug.Log("PROJECTILE_SPEED_VALIDATION_PASSED: instant initial hit and piercing, visible tracer, first/second ricochet 50, exactly one hit per target");
                     Finish(0);
                 }
             }

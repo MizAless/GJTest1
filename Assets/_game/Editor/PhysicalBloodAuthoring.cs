@@ -106,7 +106,6 @@ public static class PhysicalBloodAuthoring
         string path = Folder + "Revolver.prefab";
         GameObject root = PrefabUtility.LoadPrefabContents(path);
         RevolverVisual weapon = root.GetComponent<RevolverVisual>();
-        weapon.Muzzle.localPosition = new Vector3(0, 0, 0.58f);
         ParticleSystem flash = weapon.Muzzle.GetComponentInChildren<ParticleSystem>();
         flash.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         flash.transform.localPosition = new Vector3(0, 0, 0.035f);

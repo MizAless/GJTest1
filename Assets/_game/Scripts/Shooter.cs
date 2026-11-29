@@ -27,7 +27,7 @@ public class Shooter : MonoBehaviour
     [SerializeField] BulletContainer _bulletContainer;
     [SerializeField] Bullet _bulletPrefab;
     [SerializeField] ParticleSystem _shootVFX;
-    [SerializeField, Min(0), Tooltip("Projectile speed in world units per second.")]
+    [SerializeField, Min(0), Tooltip("Projectile speed in legacy 2D scenes.")]
     private float _shootForce = 150;
     [SerializeField, Min(0)] private float _shotInterval = 0.15f;
     private float _nextShotTime;
