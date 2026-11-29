@@ -50,4 +50,4 @@ Production 2D game asset, richly detailed pixel art, chunky crisp pixel clusters
 
 ### GroundTile.png
 
-Additional built-in imagegen generation for the real XZ ground plane: seamless top-down ochre dirt and sandstone material, no perspective, no horizon, no objects; restrained pixel-art clusters and even warm lighting. Uses Repeat wrapping, mipmaps and Bilinear filtering on a 15x15 tiled ground material. Ground.png is retained as the initial painted-floor fallback; the 3D scene uses GroundTile.png.
+Imagegen albedo based on the western courtyard reference: muted compacted reddish-brown dirt with larger gray-brown pixel clusters. Exported to 256 x 256 with matching opposite edges. The procedural XZ mesh uses the existing Repeat, mipmaps and Bilinear filtering with 15 x 15 tiling. Ground.png remains the painted-floor fallback.
