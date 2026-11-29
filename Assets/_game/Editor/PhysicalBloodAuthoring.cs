@@ -101,30 +101,94 @@ public static class PhysicalBloodAuthoring
         return prefab.GetComponent<ParticleSystem>();
     }
 
-    private static void ConfigureMuzzle()
+    [MenuItem("Tools/Prototype/Update revolver muzzle flash")]
+    public static void ConfigureMuzzle()
     {
         string path = Folder + "Revolver.prefab";
         GameObject root = PrefabUtility.LoadPrefabContents(path);
-        RevolverVisual weapon = root.GetComponent<RevolverVisual>();
-        ParticleSystem flash = weapon.Muzzle.GetComponentInChildren<ParticleSystem>();
-        flash.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        flash.transform.localPosition = new Vector3(0, 0, 0.035f);
+        try
+        {
+            RevolverVisual weapon = root.GetComponent<RevolverVisual>();
+            ApplyMuzzleFlash(weapon.Muzzle.GetComponentInChildren<ParticleSystem>());
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+    }
+
+    internal static void ApplyMuzzleFlash(ParticleSystem flash)
+    {
+        Material material = flash.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+        flash.transform.localPosition = Vector3.forward * 0.045f;
         flash.transform.localRotation = Quaternion.identity;
-        var main = flash.main;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.025f, 0.05f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.09f, 0.15f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 1.5f);
-        main.simulationSpace = ParticleSystemSimulationSpace.Local;
-        var emission = flash.emission;
-        emission.SetBursts(new[] { new ParticleSystem.Burst(0, 3) });
-        var shape = flash.shape;
+        ConfigureFlashLayer(flash, material, 1, new Color(1f, 0.97f, 0.73f),
+            new Vector2(0.40f, 0.52f), new Vector2(0.035f, 0.055f), new Vector2(0.2f, 1f),
+            0f, 224, false, false);
+
+        ConfigureFlashLayer(FindOrCreateLayer(flash.transform, "Amber bloom"), material, 2,
+            new Color(1f, 0.48f, 0.09f, 0.65f), new Vector2(0.65f, 0.82f),
+            new Vector2(0.045f, 0.07f), new Vector2(0.25f, 1.2f), 22f, 221, false, false);
+        ConfigureFlashLayer(FindOrCreateLayer(flash.transform, "Flame tongues"), material, 5,
+            new Color(1f, 0.71f, 0.24f), new Vector2(0.11f, 0.21f),
+            new Vector2(0.04f, 0.075f), new Vector2(3f, 7f), 42f, 223, true, false);
+        ConfigureFlashLayer(FindOrCreateLayer(flash.transform, "Hot sparks"), material, 10,
+            new Color(1f, 0.76f, 0.28f), new Vector2(0.035f, 0.075f),
+            new Vector2(0.07f, 0.13f), new Vector2(5f, 13f), 48f, 222, true, true);
+    }
+
+    private static ParticleSystem FindOrCreateLayer(Transform parent, string name)
+    {
+        Transform child = parent.Find(name);
+        if (child != null)
+        {
+            return child.GetComponent<ParticleSystem>();
+        }
+
+        var layer = new GameObject(name);
+        layer.transform.SetParent(parent, false);
+        return layer.AddComponent<ParticleSystem>();
+    }
+
+    private static void ConfigureFlashLayer(ParticleSystem particles, Material material, short count, Color tint,
+        Vector2 size, Vector2 lifetime, Vector2 speed, float spread, int sortingOrder, bool stretched, bool worldSpace)
+    {
+        particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = particles.main;
+        main.loop = false;
+        main.playOnAwake = false;
+        main.duration = 0.15f;
+        main.startColor = tint;
+        main.startSize = new ParticleSystem.MinMaxCurve(size.x, size.y);
+        main.startLifetime = new ParticleSystem.MinMaxCurve(lifetime.x, lifetime.y);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(speed.x, speed.y);
+        main.maxParticles = 32;
+        main.simulationSpace = worldSpace ? ParticleSystemSimulationSpace.World : ParticleSystemSimulationSpace.Local;
+
+        var emission = particles.emission;
+        emission.enabled = true;
+        emission.rateOverTime = 0;
+        emission.SetBursts(new[] { new ParticleSystem.Burst(0, count) });
+        var shape = particles.shape;
+        shape.enabled = spread > 0f;
         shape.shapeType = ParticleSystemShapeType.Cone;
-        shape.angle = 8;
-        shape.radius = 0.012f;
+        shape.angle = spread;
+        shape.radius = 0.015f;
         shape.position = Vector3.zero;
-        var renderer = flash.GetComponent<ParticleSystemRenderer>();
-        renderer.sortingOrder = 221;
-        PrefabUtility.SaveAsPrefabAsset(root, path);
-        PrefabUtility.UnloadPrefabContents(root);
+
+        var color = particles.colorOverLifetime;
+        color.enabled = true;
+        var fade = new Gradient();
+        fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(1f, 0.58f, 0.2f), 1f) },
+            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.8f, 0.3f), new GradientAlphaKey(0f, 1f) });
+        color.color = fade;
+
+        var renderer = particles.GetComponent<ParticleSystemRenderer>();
+        renderer.sharedMaterial = material;
+        renderer.sortingOrder = sortingOrder;
+        renderer.renderMode = stretched ? ParticleSystemRenderMode.Stretch : ParticleSystemRenderMode.Billboard;
+        renderer.lengthScale = 2.6f;
+        renderer.velocityScale = 0.035f;
     }
 }

@@ -37,7 +37,7 @@ or navigation around scenery. Scenery is visual; the combat field stays open.
 ## Combat presentation prefabs
 
 `Prefabs/StaticShooter/Gunslinger.prefab`: body sprite and editable HandSocket.
-`Revolver.prefab`: one camera-facing sprite on the HandSocket with visual
+`Revolver.prefab`: one side-view sprite attached to the HandSocket and aimed in 3D, with visual
 recoil. Sprite Muzzle Offset places the muzzle at the tip of that sprite.
 The muzzle rotates independently to aim the shot and flash in world space.
 
@@ -76,9 +76,9 @@ scene floor from an isolated Prefab Stage. Enemy cleanup follows blood lifetime
 instead of deleting the effect after one or two seconds.
 
 The muzzle anchor follows the tip of the revolver sprite.
-Its small flash emitter is another 0.035 forward, emits three 0.09–0.15-unit
-particles and lasts 25–50 ms. Local simulation keeps the short flash attached to
-the weapon. PhysicalBloodAuthoring.Build explicitly updates these assets;
+The flash prefab layers are a brief pale core, amber bloom, stretched flame
+tongues and world-space sparks. Tools > Prototype > Update revolver muzzle flash
+recreates the default settings in the prefab;
 ordinary scene startup does not overwrite particle settings.
 
 PhysicalBloodValidation.Run checks actual hit/death prefab bindings, XYZ spread,

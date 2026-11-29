@@ -868,3 +868,10 @@ Tools > Prototype > Bake western prop shadows сохраняет тени в Gam
 а у рикошета меньше ядро и короче след. Револьвер использует один спрайт
 с отдачей и координатой дула, которую можно настроить в префабе.
 Unity: PROJECTILE_SPEED_VALIDATION_PASSED, COMBAT_PRESENTATION_VALIDATION_PASSED, STATIC_SHOOTER_VALIDATION_PASSED.
+
+## Прицеливание спрайта в 3D и вспышка револьвера
+
+Один спрайт поворачивается за оружием в мировом пространстве, с отдачей.
+Вспышка состоит из яркого ядра, янтарного свечения, вытянутых языков пламени
+и искр. Параметры каждого слоя доступны в префабе Revolver.
+Unity: PHYSICAL_BLOOD_VALIDATION_PASSED.

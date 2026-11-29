@@ -86,11 +86,13 @@ public static class CombatReadabilityAuthoring
         }
         GameObject root = new GameObject("Revolver", typeof(RevolverVisual));
         Transform visual = Child(root.transform, "Visual recoil");
+        visual.localRotation = Quaternion.Euler(0f, -90f, 0f);
         SpriteRenderer image = Sprite(visual, "Revolver sprite", art.Revolver, 220);
         image.transform.localScale = new Vector3(0.8f / art.Revolver.bounds.size.x, 0.53f / art.Revolver.bounds.size.y, 1);
         Transform muzzle = Child(root.transform, "Muzzle");
-        muzzle.localPosition = new Vector3(0.61f, 0.225f, 0);
+        muzzle.localPosition = new Vector3(0, 0.225f, 0.61f);
         ParticleSystem flash = Particles(muzzle, "Muzzle flash", true);
+        PhysicalBloodAuthoring.ApplyMuzzleFlash(flash);
         Bind(root.GetComponent<RevolverVisual>(), "_visual", visual);
         Bind(root.GetComponent<RevolverVisual>(), "_muzzle", muzzle);
         Bind(root.GetComponent<RevolverVisual>(), "_muzzleFlash", flash);

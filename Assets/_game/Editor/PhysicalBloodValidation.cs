@@ -72,13 +72,19 @@ public static class PhysicalBloodValidation
                 Require(_blood.collision.GetPlane(0) == stage.GroundSurface, "Particle collision plane was not bound.");
                 Require(_blood.main.simulationSpace == ParticleSystemSimulationSpace.World && _blood.main.gravityModifier.constant > 0, "Missing world gravity.");
                 ParticleSystem flash = stage.Weapon.Muzzle.GetComponentInChildren<ParticleSystem>();
-                Require(flash.main.startSize.constantMax <= 0.16f && flash.main.startLifetime.constantMax <= 0.055f, "Muzzle flash is still too large/long.");
+                Require(flash.main.startSize.constantMax >= 0.45f && flash.main.startLifetime.constantMax <= 0.06f,
+                    "Muzzle flash needs a bright, broad and brief core.");
+                ParticleSystem[] layers = flash.GetComponentsInChildren<ParticleSystem>();
+                Require(layers.Length == 4, "Expected core, bloom, flame tongues and sparks.");
                 Require(flash.transform.localPosition.z > 0, "Flash must sit in front of the muzzle anchor.");
                 stage.SetAutoAim(true);
                 stage.Weapon.AimAt(G.Enemies.First().AimPosition, Camera.main.transform.up);
                 stage.Weapon.Fire();
                 flash.Simulate(0.02f, true, false, false);
-                Require(flash.particleCount > 0, "Weapon fire did not emit the small flash.");
+                Require(layers.All(layer => layer.particleCount > 0), "Weapon fire must emit all flash layers.");
+                SpriteRenderer weaponSprite = stage.Weapon.GetComponentInChildren<SpriteRenderer>();
+                Require(Vector3.Dot(weaponSprite.transform.right, stage.Weapon.transform.forward) > 0.99f,
+                    "The single sprite must rotate with the 3D barrel axis.");
                 Capture("muzzle-flash");
                 _phaseTime = Time.time;
                 _phase = 1;
