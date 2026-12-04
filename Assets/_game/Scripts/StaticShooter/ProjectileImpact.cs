@@ -3,6 +3,9 @@ using UnityEngine;
 
 public sealed class ProjectileImpact : MonoBehaviour
 {
+    private const int ChipCount = 21;
+    private const int BoneChipCount = 15;
+    private const int ElementChipCount = 6;
     private static readonly Color Bone = new Color(1f, 0.88f, 0.68f);
     private static readonly Color Cloth = new Color(0.31f, 0.17f, 0.15f);
     private readonly System.Random _random = new System.Random();
@@ -50,18 +53,18 @@ public sealed class ProjectileImpact : MonoBehaviour
             return;
         }
 
-        Emit(point, Vector3.zero, new Color(1f, 0.97f, 0.84f), 0.18f, 0.045f);
-        for (int i = 0; i < 7; i++)
+        Emit(point, Vector3.zero, new Color(1f, 0.97f, 0.84f), 0.36f, 0.055f);
+        for (int i = 0; i < ChipCount; i++)
         {
-            Color color = i < 5 ? Bone : Cloth;
-            if (hasElement && i >= 5)
+            Color color = i < BoneChipCount ? Bone : Cloth;
+            if (hasElement && i >= ChipCount - ElementChipCount)
             {
                 color = tint;
             }
 
             var scatter = new Vector3(Range(-1f, 1f), Range(0.15f, 1f), Range(-1f, 1f));
-            Vector3 velocity = -direction * Range(0.8f, 2f) + scatter * Range(2f, 4f);
-            Emit(point, velocity, color, Range(0.045f, 0.095f), Range(0.095f, 0.19f));
+            Vector3 velocity = -direction * Range(0.8f, 2f) + scatter * Range(3f, 6f);
+            Emit(point, velocity, color, Range(0.055f, 0.12f), Range(0.095f, 0.19f));
         }
     }
 
