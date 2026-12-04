@@ -209,14 +209,19 @@ public class Enemy : MonoBehaviour
         }
     }
 
-    public void ReceiveHit(CombatProfile profile, Vector3 direction)
+    public void ReceiveHit(CombatProfile profile, Vector3 direction, Vector3? impactPoint = null, float visualDelay = 0f)
     {
         if (!IsAlive)
         {
             return;
         }
 
-        GameAudio.Play(SoundCue.EnemyHit, transform.position);
+        StaticShooterStage stage = StaticShooterStage.Instance;
+        bool useProjectileImpact = stage != null && impactPoint.HasValue;
+        if (!useProjectileImpact)
+        {
+            GameAudio.Play(SoundCue.EnemyHit, transform.position);
+        }
         bool shatter = Frozen;
         Frozen = false;
         float damage = profile.Damage * (HasStatus || shatter ? profile.Afflicted : 1);
@@ -225,7 +230,15 @@ public class Enemy : MonoBehaviour
             damage *= 1.5f;
         }
 
-        TakeDamage(damage, profile.Color, direction, new DamageSource(DamageKind.Projectile, profile.SourceActorId));
+        if (useProjectileImpact)
+        {
+            bool hasElement = profile.Properties.Burn > 0 || profile.Properties.Chill > 0
+                || profile.Properties.Poison > 0 || profile.Properties.Bleed > 0 || profile.Properties.Puncture > 0;
+            stage.PlayProjectileImpact(this, impactPoint.Value, direction, profile.Color, hasElement, visualDelay, _hitBlood3D);
+        }
+
+        TakeDamage(damage, profile.Color, direction,
+            new DamageSource(DamageKind.Projectile, profile.SourceActorId), useProjectileImpact);
         _receivedHits++;
         if (shatter)
         {
@@ -477,17 +490,21 @@ public class Enemy : MonoBehaviour
     }
 
     public void TakeDamage() => TakeDamage(10,Color.white,Vector3.zero);
-    public void TakeDamage(float amount, Color color, Vector3 direction, DamageSource source = default)
+    public void TakeDamage(float amount, Color color, Vector3 direction, DamageSource source = default, bool useProjectileImpact = false)
     {
         if (!IsAlive || amount <= 0) return;
         _lastDamageSource = source;
         Health = Mathf.Max(0,Health-amount);
         HasTakenDamage = true;
         UpdateHealthBar();
-        _flashUntil = Time.time + .11f; _knockback += direction.normalized * 1.8f;
+        if (!useProjectileImpact)
+        {
+            _flashUntil = Time.time + 0.11f;
+            _knockback += direction.normalized * 1.8f;
+        }
         if (RunUI.Instance != null) RunUI.Instance.Damage(AimPosition,amount,color);
         ParticleSystem hitPrefab = StaticShooterStage.Instance != null && _hitBlood3D != null ? _hitBlood3D : _hitVFX;
-        if (hitPrefab != null)
+        if (!useProjectileImpact && hitPrefab != null)
         {
             var hit = Instantiate(hitPrefab,AimPosition,Quaternion.identity);
             PerspectiveEffects.Prepare(hit, AimPosition, 1.7f);
@@ -504,6 +521,11 @@ public class Enemy : MonoBehaviour
             _behaviour.OnProjectileHit();
         }
     }
+    internal void FlashProjectileImpact()
+    {
+        _flashUntil = Time.time + 0.055f;
+    }
+
     void Die()
     {
         if (_dead) return; _dead = true;

@@ -15,6 +15,8 @@ public sealed class ProjectileVisual : MonoBehaviour
     private Color _color;
     public TrailRenderer Trail => _trail;
 
+    public static float TravelTime(float distance) => distance / TracerSpeed;
+
     public void DrawHitscan(Vector3 start, Vector3 end, Color color)
     {
         if ((end - start).sqrMagnitude < 0.001f)
@@ -37,7 +39,7 @@ public sealed class ProjectileVisual : MonoBehaviour
         float distance = Vector3.Distance(start, end);
         Vector3 direction = (end - start) / distance;
         float travel = distance + TracerLength;
-        DOVirtual.Float(0f, travel, travel / TracerSpeed, progress =>
+        DOVirtual.Float(0f, travel, TravelTime(travel), progress =>
         {
             float head = Mathf.Min(progress, distance);
             float tail = Mathf.Clamp(progress - TracerLength, 0f, distance);

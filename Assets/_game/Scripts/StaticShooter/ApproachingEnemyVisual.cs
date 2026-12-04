@@ -7,6 +7,11 @@ public sealed class ApproachingEnemyVisual : MonoBehaviour
     private Transform _health;
     private float _phase;
     private SpriteRenderer _shadow;
+    private SpriteRenderer _bodyVisual;
+    private Vector3 _impactDirection;
+    private float _impactUntil;
+    private const float ImpactDuration = 0.09f;
+    private const float ImpactDistance = 0.16f;
 
     private void Start()
     {
@@ -19,6 +24,12 @@ public sealed class ApproachingEnemyVisual : MonoBehaviour
         _renderer = GetComponent<SpriteRenderer>();
         _renderer.sprite = StaticShooterStage.Instance.EnemySprite;
         _phase = Random.value * 6;
+        var bodyVisual = new GameObject("Enemy sprite", typeof(SpriteRenderer));
+        bodyVisual.transform.SetParent(transform, false);
+        _bodyVisual = bodyVisual.GetComponent<SpriteRenderer>();
+        _bodyVisual.sprite = _renderer.sprite;
+        _bodyVisual.sharedMaterial = _renderer.sharedMaterial;
+        _renderer.enabled = false;
         foreach (Collider2D collider in GetComponents<Collider2D>())
         {
             collider.enabled = false;
@@ -37,6 +48,12 @@ public sealed class ApproachingEnemyVisual : MonoBehaviour
         _health = transform.Find("Health background");
     }
 
+    internal void Jolt(Vector3 direction)
+    {
+        _impactDirection = direction.normalized;
+        _impactUntil = Time.time + ImpactDuration;
+    }
+
     private void LateUpdate()
     {
         // Perspective supplies depth scaling. Only the enemy type changes world size.
@@ -51,7 +68,12 @@ public sealed class ApproachingEnemyVisual : MonoBehaviour
             }
         }
         float rock = _enemy.Frozen ? 0 : Mathf.Sin(Time.time * 8 + _phase) * 2;
-        transform.rotation = Quaternion.Euler(0, 0, rock);
+        float remaining = Mathf.Clamp01((_impactUntil - Time.time) / ImpactDuration);
+        _bodyVisual.transform.localRotation = Quaternion.Euler(0, 0, rock);
+        _bodyVisual.transform.position = transform.position + _impactDirection * (remaining * remaining * ImpactDistance);
+        _bodyVisual.color = _renderer.color;
+        _bodyVisual.sortingOrder = _renderer.sortingOrder;
+        _bodyVisual.flipX = _renderer.flipX;
         if (_health != null && Camera.main != null)
         {
             _health.rotation = Camera.main.transform.rotation;

@@ -13,6 +13,7 @@ public sealed class StaticShooterStage : MonoBehaviour
     private Transform _hero;
     public Transform CollectionTarget { get; private set; }
     private RevolverVisual _weapon;
+    private ProjectileImpact _projectileImpact;
     private Vector2 _look;
     private Vector2 _reticlePosition;
     private bool _trackingAutoTarget;
@@ -247,6 +248,17 @@ public sealed class StaticShooterStage : MonoBehaviour
         Vector3 target = enemy != null ? enemy.AimPosition : AimPoint;
         _weapon.AimAt(target, _camera.transform.up);
         return (target - ShotOrigin).normalized;
+    }
+
+    internal void PlayProjectileImpact(Enemy enemy, Vector3 point, Vector3 direction, Color tint,
+        bool hasElement, float delay, ParticleSystem materialSource)
+    {
+        if (_projectileImpact == null)
+        {
+            _projectileImpact = gameObject.AddComponent<ProjectileImpact>();
+        }
+
+        _projectileImpact.Play(enemy, point, direction, tint, hasElement, delay, materialSource);
     }
 
     public void Recoil()

@@ -63,7 +63,7 @@ public class Bullet : MonoBehaviour
             }
             Vector3 start = transform.position;
             _velocity = Vector3.zero;
-            Sweep(start, direction.normalized, HitscanRange);
+            Sweep(start, direction.normalized, HitscanRange, isHitscan: true);
             ProjectileVisual projectile = StaticShooterStage.Instance.ProjectilePrefab;
             projectile.DrawHitscan(start, transform.position, profile.Color);
             if (!_destroying && Speed > 0f)
@@ -125,7 +125,7 @@ public class Bullet : MonoBehaviour
         }
     }
 
-    private void Sweep(Vector3 from, Vector3 direction, float distance)
+    private void Sweep(Vector3 from, Vector3 direction, float distance, bool isHitscan = false)
     {
         RaycastHit[] hits = Physics.SphereCastAll(from, CastRadius, direction, distance,
             ~0, QueryTriggerInteraction.Collide).OrderBy(hit => hit.distance).ToArray();
@@ -136,7 +136,8 @@ public class Bullet : MonoBehaviour
             {
                 transform.position = hit.point;
                 int trajectoryBeforeHit = _trajectoryVersion;
-                HandleHit(enemy, direction);
+                float visualDelay = isHitscan ? ProjectileVisual.TravelTime(Vector3.Distance(from, hit.point)) : 0f;
+                HandleHit(enemy, direction, hit.point, visualDelay);
                 // Even a collinear bounce changes speed: discard the remaining sweep at the old velocity.
                 if (_destroying || _trajectoryVersion != trajectoryBeforeHit)
                 {
@@ -155,7 +156,7 @@ public class Bullet : MonoBehaviour
         }
     }
 
-    private void HandleHit(Enemy enemy, Vector3 direction)
+    private void HandleHit(Enemy enemy, Vector3 direction, Vector3? impactPoint = null, float visualDelay = 0f)
     {
         if (_destroying || _context == null || !_context.Active || !enemy.IsAlive
             || !_visited.Add(enemy.GetInstanceID()))
@@ -170,7 +171,7 @@ public class Bullet : MonoBehaviour
         }
         Vector3 position = enemy.AimPosition;
         _context.HitTargets.Add(enemy);
-        enemy.ReceiveHit(_profile, direction);
+        enemy.ReceiveHit(_profile, direction, impactPoint, visualDelay);
         Enemy[] branches = G.Enemies.Where(target => target != null && target.IsAlive
             && !_visited.Contains(target.GetInstanceID()))
             .OrderBy(target => (target.transform.position - position).sqrMagnitude)

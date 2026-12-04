@@ -94,6 +94,9 @@ public static class ProjectileSpeedValidation
                 Launch(run, new AmmoProperties { Ricochet = 2 }, new Vector3(0, 1.4f, 9.75f));
                 Require(_context.Hits == 1, "Only the first hit should resolve before the moving ricochet");
                 Require(Mathf.Approximately(_bullet.Speed, 50), "First bounce must immediately use 50 units/s");
+                ParticleSystem chips = StaticShooterStage.Instance.GetComponentsInChildren<ParticleSystem>()
+                    .Single(system => system.name == "Projectile impact chips");
+                Require(chips.particleCount == 0, "Hitscan damage must precede the impact visuals.");
                 _phase = 2;
             }
             else if (_phase == 2)
@@ -105,6 +108,9 @@ public static class ProjectileSpeedValidation
                 }
                 if (_context.Hits == 3)
                 {
+                    Require(StaticShooterStage.Instance.GetComponentsInChildren<ParticleSystem>()
+                        .Any(system => system.name == "Projectile impact chips" && system.particleCount > 0),
+                        "The shared emitter must release chips after the tracer arrives.");
                     Require(_sawSecondBounce, "Second bounce was not observed");
                     Require(_targets.All(enemy => Mathf.Approximately(enemy.Health, 10)), "Ricochet damage or visited targets changed");
                     Debug.Log("PROJECTILE_SPEED_VALIDATION_PASSED: instant initial hit and piercing, visible tracer, first/second ricochet 50, exactly one hit per target");

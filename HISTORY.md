@@ -892,3 +892,13 @@ Unity: ROAD_SPAWN_VALIDATION_PASSED. The route markers are saved in the local Ga
 Боевой прицел плавно следует за выбранным врагом и смещает камеру по его
 экранной позиции. Без цели и при ручном наведении используется курсор.
 Unity: AUTO_AIM_PARALLAX_PASSED, STATIC_SHOOTER_VALIDATION_PASSED.
+
+## Импакт попадания по врагу
+
+3D-попадания используют точку пересечения с хитбоксом. Урон и стан срабатывают
+сразу, звук и короткий выброс костяных частиц ждут прилёта трейсера.
+Рикошет показывает импакт сразу при физическом попадании. Обычный скелет
+вздрагивает отдельным дочерним спрайтом. Частицы используют общий эмиттер,
+звук — существующий лимит голосов EnemyHit и четыре сухих синтезированных удара.
+Рецепт: Tools/Audio/render_enemy_hit.py.
+Unity: PROJECTILE_SPEED_VALIDATION_PASSED (instant damage, delayed chips, piercing and ricochets).
