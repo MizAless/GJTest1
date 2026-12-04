@@ -113,6 +113,8 @@ public class Enemy : MonoBehaviour
         SpawnGroup = run != null ? run.Pack : 0;
     }
 
+    private const float ProjectileStaggerSeconds = 0.2f;
+    private float _projectileStaggerUntil;
     private Vector3? _roadEntry;
 
     public void SetRoadEntry(Vector3 entry)
@@ -162,6 +164,12 @@ public class Enemy : MonoBehaviour
             _behaviour.TickBehaviour(Time.deltaTime);
             return;
         }
+        if (Time.time < _projectileStaggerUntil)
+        {
+            _knockback = Vector3.zero;
+            return;
+        }
+
         TryContactAttack();
         float speed = Frozen ? 0 : _speed * MovementSpeedMultiplier;
         if (StaticShooterStage.Instance != null)
@@ -516,9 +524,16 @@ public class Enemy : MonoBehaviour
         {
             Die();
         }
-        else if (source.Kind == DamageKind.Projectile && _behaviour != null)
+        else if (source.Kind == DamageKind.Projectile)
         {
-            _behaviour.OnProjectileHit();
+            if (_behaviour != null)
+            {
+                _behaviour.OnProjectileHit();
+            }
+            else if (StaticShooterStage.Instance != null)
+            {
+                _projectileStaggerUntil = Time.time + ProjectileStaggerSeconds;
+            }
         }
     }
     internal void FlashProjectileImpact()
