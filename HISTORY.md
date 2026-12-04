@@ -904,3 +904,5 @@ Unity: AUTO_AIM_PARALLAX_PASSED, STATIC_SHOOTER_VALIDATION_PASSED.
 Unity: PROJECTILE_SPEED_VALIDATION_PASSED (instant damage, delayed chips, piercing and ricochets).
 
 Амплитуда толчка спрайта утроена до 0.48 ед., число осколков увеличено с 7 до 21. Вспышка крупнее, разлёт шире.
+
+Визуальный трейсер прямого выстрела летит со скоростью 300 ед./с, длина 2.8 ед., ширина сужается от 0.055 до 0.018 ед.

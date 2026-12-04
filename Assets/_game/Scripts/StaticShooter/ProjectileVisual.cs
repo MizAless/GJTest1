@@ -10,8 +10,8 @@ public sealed class ProjectileVisual : MonoBehaviour
     [SerializeField] private ParticleSystem _sparks;
     [SerializeField, Min(0.01f)] private float _diameter = 0.10f;
     [SerializeField, Min(1)] private float _minimumPixels = 5;
-    private const float TracerSpeed = 500f;
-    private const float TracerLength = 1.4f;
+    private const float TracerSpeed = 300f;
+    private const float TracerLength = 2.8f;
     private Color _color;
     public TrailRenderer Trail => _trail;
 
@@ -31,8 +31,8 @@ public sealed class ProjectileVisual : MonoBehaviour
         line.positionCount = 2;
         line.SetPosition(0, start);
         line.SetPosition(1, start);
-        line.startWidth = 0.036f;
-        line.endWidth = 0.012f;
+        line.startWidth = 0.055f;
+        line.endWidth = 0.018f;
         Color flash = Color.Lerp(color, Color.white, 0.45f);
         line.startColor = new Color(flash.r, flash.g, flash.b, 0.85f);
         line.endColor = new Color(color.r, color.g, color.b, 0.5f);
