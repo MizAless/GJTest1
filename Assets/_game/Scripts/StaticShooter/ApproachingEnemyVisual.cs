@@ -11,7 +11,7 @@ public sealed class ApproachingEnemyVisual : MonoBehaviour
     private Vector3 _impactDirection;
     private float _impactUntil;
     private const float ImpactDuration = 0.09f;
-    private const float ImpactDistance = 0.48f;
+    private const float ImpactDistance = 1.44f;
 
     private void Start()
     {
