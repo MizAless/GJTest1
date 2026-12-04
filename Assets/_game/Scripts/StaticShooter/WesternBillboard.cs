@@ -6,12 +6,25 @@ public sealed class WesternBillboard : MonoBehaviour
     [SerializeField] private bool _faceCamera = true;
     [SerializeField] private bool _groundShadow = true;
     [SerializeField, Range(0, 1)] private float _shadowDepth = 0.2f;
-    private Camera _camera;
+    private const float RefreshDistanceSquared = 0.0025f;
+    private Transform _camera;
+    private Transform _prop;
+    private Vector3 _lastCameraPosition;
+    private Vector3 _lastPropPosition;
+    private bool _hasFacing;
 
     private void Start()
     {
-        _camera = Camera.main;
         EnsureGroundShadow();
+        Camera camera = Camera.main;
+        if (!_faceCamera || camera == null || gameObject.name == "Shadow")
+        {
+            enabled = false;
+            return;
+        }
+
+        _prop = transform;
+        _camera = camera.transform;
     }
 
     public void EnsureGroundShadow()
@@ -64,15 +77,27 @@ public sealed class WesternBillboard : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!_faceCamera || _camera == null || gameObject.name == "Shadow")
+        if (_camera == null)
         {
             return;
         }
-        Vector3 awayFromCamera = transform.position - _camera.transform.position;
+
+        Vector3 cameraPosition = _camera.position;
+        Vector3 propPosition = _prop.position;
+        if (_hasFacing && (cameraPosition - _lastCameraPosition).sqrMagnitude < RefreshDistanceSquared
+            && (propPosition - _lastPropPosition).sqrMagnitude < RefreshDistanceSquared)
+        {
+            return;
+        }
+
+        _hasFacing = true;
+        _lastCameraPosition = cameraPosition;
+        _lastPropPosition = propPosition;
+        Vector3 awayFromCamera = propPosition - cameraPosition;
         awayFromCamera.y = 0;
         if (awayFromCamera.sqrMagnitude > 0.01f)
         {
-            transform.rotation = Quaternion.LookRotation(awayFromCamera, Vector3.up);
+            _prop.rotation = Quaternion.LookRotation(awayFromCamera, Vector3.up);
         }
     }
 }

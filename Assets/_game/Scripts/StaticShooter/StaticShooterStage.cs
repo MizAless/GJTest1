@@ -9,6 +9,7 @@ public sealed class StaticShooterStage : MonoBehaviour
     [SerializeField] private bool _autoAim = true;
     [SerializeField] private Transform _bakedGround;
     private Camera _camera;
+    private int? _coveredCameraMask;
     private Shooter _shooter;
     private Transform _hero;
     public Transform CollectionTarget { get; private set; }
@@ -36,6 +37,20 @@ public sealed class StaticShooterStage : MonoBehaviour
             return hit.point;
         }
         return ray.GetPoint(75);
+    }
+
+    internal void SetArenaCovered(bool covered)
+    {
+        if (covered && !_coveredCameraMask.HasValue)
+        {
+            _coveredCameraMask = _camera.cullingMask;
+            _camera.cullingMask = 0;
+        }
+        else if (!covered && _coveredCameraMask.HasValue)
+        {
+            _camera.cullingMask = _coveredCameraMask.Value;
+            _coveredCameraMask = null;
+        }
     }
 
     public void SetAutoAim(bool enabled)
@@ -193,6 +208,11 @@ public sealed class StaticShooterStage : MonoBehaviour
     private void LateUpdate()
     {
         bool combat = RunDirector.Instance != null && RunDirector.Instance.CombatActive;
+        if (_coveredCameraMask.HasValue)
+        {
+            return;
+        }
+
         Enemy enemy = combat ? FindAutoTarget() : null;
         Vector2 mouse = Input.mousePosition;
         Vector2 lookTarget = _look;
@@ -214,7 +234,11 @@ public sealed class StaticShooterStage : MonoBehaviour
         float deltaTime = Time.unscaledDeltaTime;
         _look = Vector2.Lerp(_look, lookTarget, 1f - Mathf.Exp(-6f * deltaTime));
         // A small real camera translation produces depth-dependent parallax naturally.
-        _camera.transform.position = _cameraRestPosition + new Vector3(_look.x * 0.65f, _look.y * 0.22f, 0);
+        Vector3 position = _cameraRestPosition + new Vector3(_look.x * 0.65f, _look.y * 0.22f, 0);
+        if (_camera.transform.position != position)
+        {
+            _camera.transform.position = position;
+        }
 
         Vector3 aim = enemy != null ? enemy.AimPosition : AimPoint;
         _weapon.AimAt(aim, _camera.transform.up);
@@ -285,6 +309,10 @@ public sealed class StaticShooterStage : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_camera != null)
+        {
+            SetArenaCovered(false);
+        }
         Cursor.visible = true;
         if (Application.isPlaying && _leftForeground != null)
         {

@@ -169,7 +169,6 @@ public class BandolierUpgradeScreen : MonoBehaviour
         _view.gameObject.SetActive(true);
         _view.SetAsLastSibling();
         _selection.Reset();
-        Refresh();
         _presentation.Open(replay);
     }
 
@@ -301,8 +300,14 @@ public class BandolierUpgradeScreen : MonoBehaviour
             IntermissionWidgets.Select(_tabs[index], index == (int)CurrentPage);
         }
         RefreshRewards();
-        _craftPage.Refresh();
-        _shopPage.Refresh();
+        if (CurrentPage == IntermissionPage.Craft)
+        {
+            _craftPage.Refresh();
+        }
+        else if (CurrentPage == IntermissionPage.Shop)
+        {
+            _shopPage.Refresh();
+        }
         _nextWave.interactable = _run.RewardsComplete && !AwaitingConfirmation;
         RefreshInstructions();
         RefreshConfirmation();

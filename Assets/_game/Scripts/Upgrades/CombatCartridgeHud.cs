@@ -177,11 +177,20 @@ public sealed class CombatCartridgeHud : MonoBehaviour
 
     private void RefreshIcons()
     {
-        for (int index = 0; index < _slots.Length; index++)
+        AmmoItem[] cartridges = _drum.Cartridges;
+        if (cartridges == null)
+        {
+            return;
+        }
+        for (int index = 0; index < Mathf.Min(_slots.Length, cartridges.Length); index++)
         {
             Slot slot = _slots[index];
-            AmmoItem item = _drum.Cartridges[index];
-            slot.Cartridge.texture = _icons.Get(item);
+            AmmoItem item = cartridges[index];
+            Texture texture = _icons.Get(item);
+            if (slot.Cartridge.texture != texture)
+            {
+                slot.Cartridge.texture = texture;
+            }
             if (slot.Rarity != item.Rarity)
             {
                 slot.Rarity = item.Rarity;
@@ -327,9 +336,20 @@ public sealed class CombatCartridgeHud : MonoBehaviour
 
     private void SetColumn(RectTransform column, float position)
     {
-        column.anchorMin = new Vector2(position / _slots.Length, 0f);
-        column.anchorMax = new Vector2((position + 1f) / _slots.Length, 1f);
-        column.anchoredPosition = Vector2.zero;
+        Vector2 min = new Vector2(position / _slots.Length, 0f);
+        Vector2 max = new Vector2((position + 1f) / _slots.Length, 1f);
+        if (column.anchorMin != min)
+        {
+            column.anchorMin = min;
+        }
+        if (column.anchorMax != max)
+        {
+            column.anchorMax = max;
+        }
+        if (column.anchoredPosition != Vector2.zero)
+        {
+            column.anchoredPosition = Vector2.zero;
+        }
     }
 
     private void ResetRotation()

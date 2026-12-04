@@ -71,12 +71,14 @@ public class RunUI : MonoBehaviour
         TooltipPresenter.For(_canvas).HideAll();
         _cartridgeHud.gameObject.SetActive(false);
         _upgradeScreen.ShowStage();
+        StaticShooterStage.Instance?.SetArenaCovered(true);
     }
 
     public void HideReward()
     {
         TooltipPresenter.For(_canvas).HideAll();
         _upgradeScreen.Close();
+        StaticShooterStage.Instance?.SetArenaCovered(false);
         _cartridgeHud.gameObject.SetActive(true);
         Refresh();
     }
@@ -107,6 +109,7 @@ public class RunUI : MonoBehaviour
     public void ShowDefeat()
     {
         _upgradeScreen.Close();
+        StaticShooterStage.Instance?.SetArenaCovered(false);
         TooltipPresenter.For(_canvas).HideAll();
         _cartridgeHud.gameObject.SetActive(false);
         _modal.gameObject.SetActive(true);

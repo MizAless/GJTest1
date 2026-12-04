@@ -7,7 +7,7 @@ public class BulletContainer : MonoBehaviour
 {
     [SerializeField] float _reloadTime = 1;
     [SerializeField] int _maxBullets = 6;
-    public int MaxBullets => _maxBullets;
+    public int MaxBullets => Cartridges?.Length ?? _maxBullets;
     public int Used { get; private set; }
     public int BulletsRemaining => MaxBullets - Used;
     public bool IsReloading { get; private set; }

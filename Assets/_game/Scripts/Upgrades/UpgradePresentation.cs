@@ -4,6 +4,7 @@ using UnityEngine.UI;
 public class UpgradePresentation : MonoBehaviour
 {
     private const int PresentationLayer = 30;
+    private const int TargetPixelBudget = 1920 * 1080;
     private readonly CartridgeVisual[] _offers = new CartridgeVisual[3];
     private readonly MeshRenderer[] _offerClips = new MeshRenderer[3];
     private readonly MeshRenderer[] _slotClips = new MeshRenderer[6];
@@ -51,6 +52,7 @@ public class UpgradePresentation : MonoBehaviour
         _camera = cameraRoot.GetComponent<Camera>();
         _camera.orthographic = true;
         _camera.orthographicSize = 3.6f;
+        _camera.allowHDR = false;
         _camera.clearFlags = CameraClearFlags.SolidColor;
         _camera.backgroundColor = Color.clear;
         _camera.cullingMask = 1 << PresentationLayer;
@@ -99,7 +101,6 @@ public class UpgradePresentation : MonoBehaviour
     public void Open(bool replay)
     {
         gameObject.SetActive(true);
-        RefreshItems();
         if (replay)
         {
             _bandolier.Scrub(0);
@@ -181,16 +182,30 @@ public class UpgradePresentation : MonoBehaviour
             width = requestedWidth;
             height = requestedHeight;
         }
-        if (_texture == null || width != _textureWidth || height != _textureHeight)
+        else
         {
-            ReleaseTexture();
-            _textureWidth = width;
-            _textureHeight = height;
-            _texture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
-            _texture.name = "Upgrade presentation";
-            _camera.targetTexture = _texture;
-            _image.texture = _texture;
+            float pixelCount = (float)width * height;
+            if (pixelCount > TargetPixelBudget)
+            {
+                float renderScale = Mathf.Sqrt(TargetPixelBudget / pixelCount);
+                width = Mathf.Max(1, Mathf.RoundToInt(width * renderScale));
+                height = Mathf.Max(1, Mathf.RoundToInt(height * renderScale));
+            }
         }
+
+        if (_texture != null && width == _textureWidth && height == _textureHeight)
+        {
+            return;
+        }
+
+        ReleaseTexture();
+        _textureWidth = width;
+        _textureHeight = height;
+        _texture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+        _texture.name = "Upgrade presentation";
+        _texture.Create();
+        _camera.targetTexture = _texture;
+        _image.texture = _texture;
         _camera.aspect = (float)width / height;
         float worldWidth = _camera.orthographicSize * 2 * _camera.aspect;
         float halfHeight = _camera.orthographicSize;

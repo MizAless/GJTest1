@@ -8,7 +8,9 @@ public class WavyUpgradeText : BaseMeshEffect
     [SerializeField, Min(0)] private float _amplitude = 1.5f;
     [SerializeField, Min(0)] private float _speed = 2.3f;
     [SerializeField, Min(0)] private float _phasePerGlyph = 0.55f;
+    private const float RefreshInterval = 1f / 30f;
     private UpgradeTextMotionScope _scope;
+    private float _nextRefresh;
 
     public float OffsetForGlyph(int glyph, float time)
     {
@@ -47,9 +49,13 @@ public class WavyUpgradeText : BaseMeshEffect
 
     private void Update()
     {
-        if (graphic != null && graphic.isActiveAndEnabled)
+        float time = Time.unscaledTime;
+        if (time < _nextRefresh || graphic == null || !graphic.isActiveAndEnabled)
         {
-            graphic.SetVerticesDirty();
+            return;
         }
+
+        _nextRefresh = time + RefreshInterval;
+        graphic.SetVerticesDirty();
     }
 }
