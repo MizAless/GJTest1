@@ -182,6 +182,12 @@ public class Shooter : MonoBehaviour
             return;
         }
 
+        float remainingCooldown = _nextShotTime - Time.time;
+        if (remainingCooldown > _shotInterval / 3f)
+        {
+            return;
+        }
+
         bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         bool firePressed = Input.GetKeyDown(KeyCode.Space) || (Input.GetMouseButtonDown(0) && !pointerOverUi);
         if (firePressed)
