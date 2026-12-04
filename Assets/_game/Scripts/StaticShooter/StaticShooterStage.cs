@@ -14,6 +14,8 @@ public sealed class StaticShooterStage : MonoBehaviour
     public Transform CollectionTarget { get; private set; }
     private RevolverVisual _weapon;
     private Vector2 _look;
+    private Vector2 _reticlePosition;
+    private bool _trackingAutoTarget;
     private Vector3 _cameraRestPosition;
     private Sprite _leftForeground;
     private Sprite _rightForeground;
@@ -185,33 +187,64 @@ public sealed class StaticShooterStage : MonoBehaviour
         }
         bool combat = RunDirector.Instance != null && RunDirector.Instance.CombatActive;
         Cursor.visible = !combat;
-        if (!combat)
-        {
-            return;
-        }
-        Vector2 target = new Vector2(Input.mousePosition.x / Mathf.Max(1, Screen.width) - 0.5f,
-            Input.mousePosition.y / Mathf.Max(1, Screen.height) - 0.5f);
-        _look = Vector2.Lerp(_look, target, 1 - Mathf.Exp(-6 * Time.unscaledDeltaTime));
     }
 
     private void LateUpdate()
     {
+        bool combat = RunDirector.Instance != null && RunDirector.Instance.CombatActive;
+        Enemy enemy = combat ? FindAutoTarget() : null;
+        Vector2 mouse = Input.mousePosition;
+        Vector2 lookTarget = _look;
+        if (enemy != null)
+        {
+            // Project from the rest pose so moving the camera does not feed back into its own target.
+            Vector3 cameraOffset = _camera.transform.position - _cameraRestPosition;
+            Vector3 viewport = _camera.WorldToViewportPoint(enemy.AimPosition + cameraOffset);
+            lookTarget = viewport.z > 0f
+                ? new Vector2(Mathf.Clamp01(viewport.x) - 0.5f, Mathf.Clamp01(viewport.y) - 0.5f)
+                : Vector2.zero;
+        }
+        else if (combat)
+        {
+            Vector3 viewport = _camera.ScreenToViewportPoint(mouse);
+            lookTarget = new Vector2(viewport.x - 0.5f, viewport.y - 0.5f);
+        }
+
+        float deltaTime = Time.unscaledDeltaTime;
+        _look = Vector2.Lerp(_look, lookTarget, 1f - Mathf.Exp(-6f * deltaTime));
         // A small real camera translation produces depth-dependent parallax naturally.
         _camera.transform.position = _cameraRestPosition + new Vector3(_look.x * 0.65f, _look.y * 0.22f, 0);
-        Vector3 target = ResolveAimTarget();
-        _weapon.AimAt(target, _camera.transform.up);
-        _weapon.UpdatePose(Time.unscaledDeltaTime);
+
+        Vector3 aim = enemy != null ? enemy.AimPosition : AimPoint;
+        _weapon.AimAt(aim, _camera.transform.up);
+        _weapon.UpdatePose(deltaTime);
+        if (enemy != null)
+        {
+            Vector3 screenPoint = _camera.WorldToScreenPoint(aim);
+            Vector2 destination = screenPoint.z > 0f
+                ? new Vector2(Mathf.Clamp(screenPoint.x, 12f, Screen.width - 12f),
+                    Mathf.Clamp(screenPoint.y, 12f, Screen.height - 12f))
+                : new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            Vector2 from = _trackingAutoTarget ? _reticlePosition : mouse;
+            _reticlePosition = Vector2.Lerp(from, destination, 1f - Mathf.Exp(-18f * deltaTime));
+        }
+        else
+        {
+            _reticlePosition = mouse;
+        }
+
+        _trackingAutoTarget = enemy != null;
     }
 
-    private Vector3 ResolveAimTarget()
+    private Enemy FindAutoTarget()
     {
-        Enemy nearest = _autoAim ? _shooter.GetNearestEnemy() : null;
-        return nearest != null ? nearest.AimPosition : AimPoint;
+        return _autoAim ? _shooter.GetNearestEnemy() : null;
     }
 
     public Vector3 GetShotDirection()
     {
-        Vector3 target = ResolveAimTarget();
+        Enemy enemy = FindAutoTarget();
+        Vector3 target = enemy != null ? enemy.AimPosition : AimPoint;
         _weapon.AimAt(target, _camera.transform.up);
         return (target - ShotOrigin).normalized;
     }
@@ -229,7 +262,7 @@ public sealed class StaticShooterStage : MonoBehaviour
         {
             return;
         }
-        Vector2 mouse = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
+        Vector2 mouse = new Vector2(_reticlePosition.x, Screen.height - _reticlePosition.y);
         GUI.color = new Color(1, 0.91f, 0.67f);
         GUI.DrawTexture(new Rect(mouse.x - 12, mouse.y, 8, 2), Texture2D.whiteTexture);
         GUI.DrawTexture(new Rect(mouse.x + 5, mouse.y, 8, 2), Texture2D.whiteTexture);

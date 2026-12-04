@@ -886,3 +886,9 @@ Unity: PHYSICAL_BLOOD_VALIDATION_PASSED.
 Первый хит по-прежнему считается сразу. Визуальный трейсер длиной до 1.4 ед.
 летит к точке попадания со скоростью 500 ед./с. Рикошеты остаются снарядами.
 Unity: ROAD_SPAWN_VALIDATION_PASSED. The route markers are saved in the local Game.unity alongside pending scene edits.
+
+## Параллакс при автонаведении
+
+Боевой прицел плавно следует за выбранным врагом и смещает камеру по его
+экранной позиции. Без цели и при ручном наведении используется курсор.
+Unity: AUTO_AIM_PARALLAX_PASSED, STATIC_SHOOTER_VALIDATION_PASSED.
