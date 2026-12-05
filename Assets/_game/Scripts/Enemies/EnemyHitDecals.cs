@@ -8,7 +8,7 @@ public sealed class EnemyHitDecals : MonoBehaviour
 
     [SerializeField] private SpriteRenderer _body;
     [SerializeField] private Sprite _decal;
-    [SerializeField, Range(0.05f, 0.4f)] private float _size = 0.19f;
+    [SerializeField, Range(0.05f, 1f)] private float _size = 0.57f;
     [SerializeField, Min(0.1f)] private float _lifetime = 2f;
     [SerializeField, Min(1)] private int _maximumDecals = 4;
 
