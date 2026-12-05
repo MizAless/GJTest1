@@ -202,6 +202,24 @@ public class Shooter : MonoBehaviour
         }
     }
 
+    internal void StopShotsForWaveSkip()
+    {
+        StopAllCoroutines();
+        _activeShots = 0;
+        _launchingShots = 0;
+        CompletedShots = _startedShots;
+        _shotBuffered = false;
+        _nextShotTime = 0;
+        _pastTargets.Clear();
+        _bulletContainer.ResetAfterWaveSkip();
+
+        foreach (Bullet bullet in FindObjectsByType<Bullet>(FindObjectsSortMode.None))
+        {
+            bullet.gameObject.SetActive(false);
+            Destroy(bullet.gameObject);
+        }
+    }
+
     private void OnDisable()
     {
         _shotBuffered = false;

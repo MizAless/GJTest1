@@ -20,7 +20,8 @@ public class EnemySpawner : MonoBehaviour
     private int _spawnedGroups;
     private EnemySpawnTable _spawnTable;
     public bool IsSpawning { get; private set; }
-    public IEnumerator SpawnPack(int[] health, List<Enemy> members = null, bool reduceOrdinary = false)
+    public IEnumerator SpawnPack(int[] health, List<Enemy> members = null, bool reduceOrdinary = false,
+        System.Func<bool> skipRequested = null, System.Action<int> onSkippedMember = null)
     {
         if (IsSpawning)
         {
@@ -53,6 +54,12 @@ public class EnemySpawner : MonoBehaviour
         for (int member = 0; member < selected.Length; member++)
         {
             int index = selected[member];
+            if (skipRequested?.Invoke() == true)
+            {
+                onSkippedMember?.Invoke(health[index]);
+                continue;
+            }
+
             int column = index % columns;
             int row = index / columns;
             float angle = (baseAngle + (column - (columns - 1) * 0.5f) * ColumnAngle) * Mathf.Deg2Rad;
@@ -90,7 +97,16 @@ public class EnemySpawner : MonoBehaviour
             members?.Add(enemy);
             if (member < selected.Length - 1)
             {
-                yield return new WaitForSeconds(Mathf.Min(_spawnTime, 0.2f));
+                float delay = Mathf.Min(_spawnTime, 0.2f);
+                if (skipRequested == null)
+                {
+                    yield return new WaitForSeconds(delay);
+                }
+                else
+                {
+                    float deadline = Time.time + delay;
+                    yield return new WaitUntil(() => Time.time >= deadline || skipRequested());
+                }
             }
         }
         IsSpawning = false;

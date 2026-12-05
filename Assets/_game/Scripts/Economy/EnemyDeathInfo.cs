@@ -22,6 +22,23 @@ namespace GameEconomy
     // Value snapshot: subscribers do not need to keep a dying Unity object alive.
     public readonly struct EnemyDeathInfo
     {
+        internal static EnemyKind KindForHealth(float maximumHealth)
+        {
+            if (maximumHealth >= 200)
+            {
+                return EnemyKind.Boss;
+            }
+            if (maximumHealth >= 80)
+            {
+                return EnemyKind.Strong;
+            }
+            if (maximumHealth >= 50)
+            {
+                return EnemyKind.Medium;
+            }
+            return EnemyKind.Weak;
+        }
+
         public Guid DeathId { get; }
         public Guid RunId { get; }
         public int EnemyId { get; }

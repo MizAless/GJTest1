@@ -123,6 +123,23 @@ namespace GameEconomy.Shards
             }
         }
 
+        internal void CollectImmediately()
+        {
+            RunEconomyContext scope = _run;
+            while (_pending.Count > 0 && _run == scope && scope != null && scope.IsActive)
+            {
+                int index = _pending.Count - 1;
+                ShardPickup pickup = _pending[index];
+                _pending.RemoveAt(index);
+                if (pickup != null)
+                {
+                    ShardId shard = pickup.Shard;
+                    Destroy(pickup.gameObject);
+                    scope.Inventory.AddShards(shard);
+                }
+            }
+        }
+
         public void Cancel()
         {
             foreach (ShardPickup pickup in _pending)

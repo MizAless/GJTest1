@@ -20,11 +20,13 @@ public class RunDirector : MonoBehaviour
     private RunServicesSettings _services;
     private Transform _collectionTarget;
     private Transform _collectionMuzzle;
+    private bool _skipWaveRequested;
+    private int _skippedCoinValue;
 
     public static RunDirector Instance { get; private set; }
     public RunEconomyContext Economy { get; private set; }
     public RunPhase Phase { get; private set; } = RunPhase.Starting;
-    public bool CombatActive => Phase == RunPhase.Combat;
+    public bool CombatActive => Phase == RunPhase.Combat && !_skipWaveRequested;
     public bool AwaitingReward => Phase == RunPhase.Intermission;
     public bool Victory => Phase == RunPhase.Victory;
     public bool Defeated => Phase == RunPhase.Defeat;
@@ -81,7 +83,14 @@ public class RunDirector : MonoBehaviour
             {
                 yield break;
             }
-            yield return CollectWaveLoot();
+            if (_skipWaveRequested)
+            {
+                FinishSkippedWave();
+            }
+            else
+            {
+                yield return CollectWaveLoot();
+            }
             if (!IsCurrentRun(scope))
             {
                 yield break;
@@ -164,8 +173,20 @@ public class RunDirector : MonoBehaviour
         return ReferenceEquals(Economy, scope) && scope.IsActive && !Defeated;
     }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    private void Update()
+    {
+        if (CombatActive && Input.GetKeyDown(KeyCode.Q))
+        {
+            _skipWaveRequested = true;
+        }
+    }
+#endif
+
     private IEnumerator PlayWave(int wave)
     {
+        _skipWaveRequested = false;
+        _skippedCoinValue = 0;
         Round = wave;
         RewardsComplete = false;
         int[][] groups = GameScript.Round(wave);
@@ -179,13 +200,21 @@ public class RunDirector : MonoBehaviour
             _ui.Note($"Волна {Round} · группа {Pack} / {PackCount}");
             float nextGroupTime = Time.time + GameScript.GroupCooldown(wave, group);
             var members = new List<Enemy>();
-            yield return _spawner.SpawnPack(groups[group], members, reduceOrdinary: true);
-            if (group < groups.Length - 1)
+            yield return _spawner.SpawnPack(groups[group], members, reduceOrdinary: true,
+                skipRequested: () => _skipWaveRequested, onSkippedMember: health => CountSkippedEnemy(health));
+            if (!_skipWaveRequested && group < groups.Length - 1)
             {
                 yield return WaitForNextGroup(members, nextGroupTime);
             }
         }
-        yield return new WaitUntil(() => G.Enemies.Count == 0);
+        if (!_skipWaveRequested)
+        {
+            yield return new WaitUntil(() => _skipWaveRequested || G.Enemies.Count == 0);
+        }
+        if (_skipWaveRequested)
+        {
+            yield break;
+        }
         SetPhase(RunPhase.ResolvingShots);
         // Finish burst launches and secondary projectiles before collecting loot.
         yield return new WaitUntil(() => !Shooter.IsFiring && !Drum.IsReloading);
@@ -206,15 +235,43 @@ public class RunDirector : MonoBehaviour
         yield return Coins.CollectAll(new CoinCollectionRequest(scope, _collectionMuzzle, _collectionTarget));
     }
 
-    private static IEnumerator WaitForNextGroup(List<Enemy> members, float deadline)
+    private void CountSkippedEnemy(float maximumHealth)
     {
-        while (Time.time < deadline)
+        var coins = (CoinCollectionService)Coins;
+        _skippedCoinValue = checked(_skippedCoinValue + coins.GetDropValue(EnemyDeathInfo.KindForHealth(maximumHealth)));
+    }
+
+    private void FinishSkippedWave()
+    {
+        SetPhase(RunPhase.CollectingLoot);
+        Shooter.StopShotsForWaveSkip();
+        foreach (Enemy enemy in G.Enemies.ToArray())
+        {
+            if (enemy == null || !enemy.IsAlive)
+            {
+                continue;
+            }
+
+            CountSkippedEnemy(enemy.MaxHealth);
+            G.Enemies.Remove(enemy);
+            enemy.gameObject.SetActive(false);
+            Destroy(enemy.gameObject);
+        }
+
+        // Real kills already produced loot. Only living and unspawned enemies need a direct coin payout.
+        ((CoinCollectionService)Coins).CollectImmediately(_skippedCoinValue);
+        ((ShardDropService)Shards).CollectImmediately();
+    }
+
+    private IEnumerator WaitForNextGroup(List<Enemy> members, float deadline)
+    {
+        while (!_skipWaveRequested && Time.time < deadline)
         {
             bool hasSurvivors = members.Exists(enemy => enemy != null && enemy.IsAlive);
             if (!hasSurvivors)
             {
                 float clearDeadline = Mathf.Min(deadline, Time.time + ClearedGroupDelay);
-                while (Time.time < clearDeadline)
+                while (!_skipWaveRequested && Time.time < clearDeadline)
                 {
                     yield return null;
                 }

@@ -155,6 +155,12 @@ public class BulletContainer : MonoBehaviour
         return trigger >= AmmoTrigger.ReloadNext && trigger <= AmmoTrigger.ReloadAll;
     }
 
+    internal void ResetAfterWaveSkip()
+    {
+        IsReloading = false;
+        Rebuild();
+    }
+
     public void Rebuild()
     {
         Used = 0;

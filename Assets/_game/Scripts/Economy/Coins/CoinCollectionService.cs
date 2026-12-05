@@ -356,6 +356,22 @@ namespace GameEconomy
             _restoreShooter = false;
         }
 
+        internal int GetDropValue(EnemyKind kind)
+        {
+            CoinDropSettings.DropRule rule = _settings.GetRule(kind);
+            return checked(Mathf.Max(1, rule.Count) * Mathf.Max(1, rule.Value));
+        }
+
+        internal void CollectImmediately(int skippedDropValue)
+        {
+            int amount = checked((int)PendingValue + skippedDropValue);
+            Cancel();
+            if (amount > 0 && _run != null && _run.IsActive)
+            {
+                _run.Inventory.AddCoins(amount);
+            }
+        }
+
         public void Cancel()
         {
             _generation++;

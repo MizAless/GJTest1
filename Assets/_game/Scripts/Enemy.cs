@@ -550,19 +550,7 @@ public class Enemy : MonoBehaviour
         }
         if (_economy != null)
         {
-            EnemyKind kind = EnemyKind.Weak;
-            if (_maxHealth >= 200)
-            {
-                kind = EnemyKind.Boss;
-            }
-            else if (_maxHealth >= 80)
-            {
-                kind = EnemyKind.Strong;
-            }
-            else if (_maxHealth >= 50)
-            {
-                kind = EnemyKind.Medium;
-            }
+            EnemyKind kind = EnemyDeathInfo.KindForHealth(_maxHealth);
             _economy.PublishDeath(new EnemyDeathInfo(_economy.RunId, GetInstanceID(), kind,
                 _maxHealth, transform.position, AimPosition, SpawnWave, SpawnGroup, _lastDamageSource));
         }
