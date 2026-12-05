@@ -112,7 +112,11 @@ public static class StaticShooterValidation
 
                     var properties = new MaterialPropertyBlock();
                     renderer.GetPropertyBlock(properties);
-                    return properties.GetFloat("_UseBoneRegion") == 1f
+                    return body.TryGetComponent(out UnityEngine.Rendering.SortingGroup group)
+                        && body.TryGetComponent(out SpriteRenderer bodyRenderer)
+                        && group.sortingOrder == bodyRenderer.sortingOrder
+                        && renderer.sortingOrder > bodyRenderer.sortingOrder
+                        && properties.GetFloat("_UseBoneRegion") == 1f
                         && properties.GetTexture("_BoneRegion") != null
                         && properties.GetTexture("_BoneDecal") != null;
                 }), "A direct hit must leave a visible decal on the ordinary enemy sprite.");

@@ -1,10 +1,19 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 [DisallowMultipleComponent]
+[DefaultExecutionOrder(100)]
 public sealed class EnemyHitDecals : MonoBehaviour
 {
+    private sealed class Mark
+    {
+        public SpriteRenderer Renderer;
+        public Vector2 Anchor;
+        public Sprite MaskedPose;
+    }
+
     private static readonly int DecalTexture = Shader.PropertyToID("_MainTex");
     private static readonly int BodyTexture = Shader.PropertyToID("_BodyTex");
     private static readonly int BodyRect = Shader.PropertyToID("_BodyRect");
@@ -22,7 +31,8 @@ public sealed class EnemyHitDecals : MonoBehaviour
     [SerializeField] private Texture2D _boneRegion;
     [SerializeField] private Sprite _boneDecal;
     [SerializeField, Range(0.05f, 1f)] private float _size = 0.38f;
-    private readonly List<SpriteRenderer> _marks = new List<SpriteRenderer>();
+    private readonly List<Mark> _marks = new List<Mark>();
+    private SortingGroup _bodyGroup;
 
     internal void SetBody(SpriteRenderer body)
     {
@@ -59,36 +69,65 @@ public sealed class EnemyHitDecals : MonoBehaviour
             yield break;
         }
 
-        SpriteRenderer mark = CreateMark();
-        Sprite maskedPose = null;
-        while (mark != null && _body != null)
+        if (_bodyGroup == null && _body.transform != transform)
         {
-            if (_body.sprite == null)
+            _bodyGroup = _body.GetComponent<SortingGroup>();
+            if (_bodyGroup == null)
             {
-                mark.enabled = false;
-                yield return null;
+                _bodyGroup = _body.gameObject.AddComponent<SortingGroup>();
+            }
+        }
+
+        SpriteRenderer renderer = CreateMark();
+        renderer.enabled = false;
+        _marks.Add(new Mark { Renderer = renderer, Anchor = anchor });
+    }
+
+    private void LateUpdate()
+    {
+        if (_body == null || (_bodyGroup == null && _marks.Count == 0))
+        {
+            return;
+        }
+
+        if (_bodyGroup != null)
+        {
+            // Sort the moving body and all its marks as one object against other enemies.
+            _bodyGroup.sortingLayerID = _body.sortingLayerID;
+            _bodyGroup.sortingOrder = _body.sortingOrder;
+        }
+
+        for (int index = 0; index < _marks.Count; index++)
+        {
+            Mark entry = _marks[index];
+            SpriteRenderer mark = entry.Renderer;
+            mark.enabled = _body.enabled && _body.sprite != null;
+            if (!mark.enabled)
+            {
                 continue;
             }
 
             Bounds bounds = _body.sprite.bounds;
-            float x = Mathf.Lerp(bounds.min.x, bounds.max.x, anchor.x);
-            float y = Mathf.Lerp(bounds.min.y, bounds.max.y, anchor.y);
+            float x = Mathf.Lerp(bounds.min.x, bounds.max.x, entry.Anchor.x);
+            float y = Mathf.Lerp(bounds.min.y, bounds.max.y, entry.Anchor.y);
             mark.transform.localPosition = new Vector3(_body.flipX ? -x : x, _body.flipY ? -y : y, 0f);
             mark.flipX = _body.flipX;
             mark.flipY = _body.flipY;
             float width = Mathf.Min(bounds.size.x, bounds.size.y) * _size;
             float scale = width / Mathf.Max(_decal.bounds.size.x, _decal.bounds.size.y);
             mark.transform.localScale = Vector3.one * scale;
-            if (maskedPose != _body.sprite)
+            if (entry.MaskedPose != _body.sprite)
             {
-                maskedPose = _body.sprite;
-                SetSilhouette(mark, maskedPose, new Vector2(x, y), scale);
+                entry.MaskedPose = _body.sprite;
+                SetSilhouette(mark, entry.MaskedPose, new Vector2(x, y), scale);
             }
             mark.sortingLayerID = _body.sortingLayerID;
             mark.sortingOrder = _body.sortingOrder + 1;
-            mark.enabled = _body.enabled;
+            if (_bodyGroup != null)
+            {
+                mark.sortingOrder += index;
+            }
             mark.color = new Color(1f, 1f, 1f, _body.color.a);
-            yield return null;
         }
     }
 
@@ -124,8 +163,9 @@ public sealed class EnemyHitDecals : MonoBehaviour
     private void OnDisable()
     {
         StopAllCoroutines();
-        foreach (SpriteRenderer mark in _marks)
+        foreach (Mark entry in _marks)
         {
+            SpriteRenderer mark = entry.Renderer;
             if (mark != null)
             {
                 mark.enabled = false;
@@ -147,7 +187,6 @@ public sealed class EnemyHitDecals : MonoBehaviour
             _decalMaterial.hideFlags = HideFlags.HideAndDontSave;
         }
         mark.sharedMaterial = _decalMaterial;
-        _marks.Add(mark);
         return mark;
     }
 }
