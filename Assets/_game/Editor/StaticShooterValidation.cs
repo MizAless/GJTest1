@@ -98,6 +98,13 @@ public static class StaticShooterValidation
             }
             if (_phase == 2 && Time.time - _phaseTime > 1.2f)
             {
+                Require(G.Enemies.Any(enemy =>
+                {
+                    Transform body = enemy.transform.Find("Enemy sprite");
+                    Transform decal = body != null ? body.Find("Hit decal") : null;
+                    return decal != null && decal.TryGetComponent(out SpriteRenderer renderer)
+                        && renderer.enabled && renderer.sprite != null;
+                }), "A direct hit must leave a visible decal on the ordinary enemy sprite.");
                 stage.SetAutoAim(false);
                 Require(UnityEngine.Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None)
                     .Count(renderer => renderer.name == "Soft ground shadow" || renderer.name == "Shadow") >= 8, "Actor and scenery shadows missing.");

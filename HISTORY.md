@@ -951,3 +951,10 @@ EnemyHitDecals на Enemy, BoneLeaper и SpittingBat хранит свой сп�
 Декали сгенерированы через imagegen по палитрам исходных врагов. Ассеты
 и промпты лежат в Assets/_game/Art/Enemies/HitDecals.
 Unity: STATIC_SHOOTER_VALIDATION_PASSED (saved scene, D3D11).
+
+## Декаль обычного врага в 3D
+
+ApproachingEnemyVisual привязывает декаль к видимому дочернему спрайту.
+Раньше декаль следовала за скрытым SpriteRenderer из префаба.
+Unity: STATIC_SHOOTER_VALIDATION_PASSED, включая проверку видимой декали
+после реального выстрела по обычному врагу.

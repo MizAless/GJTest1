@@ -29,6 +29,7 @@ public sealed class ApproachingEnemyVisual : MonoBehaviour
         _bodyVisual = bodyVisual.GetComponent<SpriteRenderer>();
         _bodyVisual.sprite = _renderer.sprite;
         _bodyVisual.sharedMaterial = _renderer.sharedMaterial;
+        GetComponent<EnemyHitDecals>()?.SetBody(_bodyVisual);
         _renderer.enabled = false;
         foreach (Collider2D collider in GetComponents<Collider2D>())
         {

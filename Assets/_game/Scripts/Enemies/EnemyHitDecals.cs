@@ -15,6 +15,11 @@ public sealed class EnemyHitDecals : MonoBehaviour
     private SpriteRenderer[] _marks;
     private int _nextMark;
 
+    internal void SetBody(SpriteRenderer body)
+    {
+        _body = body;
+    }
+
     public void Show(Vector3 point, float delay)
     {
         if (_body == null || _body.sprite == null || _decal == null || !isActiveAndEnabled)
