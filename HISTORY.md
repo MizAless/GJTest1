@@ -942,3 +942,4 @@ EnemyHitDecals на Enemy, BoneLeaper и SpittingBat хранит свой сп�
 следов на враге, каждый затухает в пределах двух секунд игрового времени.
 Декали сгенерированы через imagegen по палитрам исходных врагов. Ассеты
 и промпты лежат в Assets/_game/Art/Enemies/HitDecals.
+Unity: STATIC_SHOOTER_VALIDATION_PASSED (saved scene, D3D11).
