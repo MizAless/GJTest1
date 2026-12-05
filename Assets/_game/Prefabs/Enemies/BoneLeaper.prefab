@@ -407,6 +407,6 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   _body: {fileID: 6238879196006726293}
   _decal: {fileID: 21300000, guid: 0203f1e769d2497193e545b2339fc373, type: 3}
-  _size: 0.57
+  _size: 0.38
   _lifetime: 2
   _maximumDecals: 4
