@@ -974,3 +974,7 @@ Unity: STATIC_SHOOTER_VALIDATION_PASSED (D3D11), проверены шейдер
 ## Обновление спрайта героя
 
 Сохранён отредактированный Hero.png для Gunslinger. Размер 1024 × 1536 и настройки импорта сохранены.
+
+## Unity MCP
+
+UPM-пакет MCP for Unity закреплён на v10.3.0. Codex подключается к локальному HTTP-серверу по адресу http://127.0.0.1:8080/mcp. Сервер и uv установлены локально в .utmp/unity-mcp-runtime. Состояние подключения редактора видно в Window → MCP for Unity.
