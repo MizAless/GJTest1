@@ -1,0 +1,314 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c03a26a166c141fda74a0578cfd27a73, type: 3}
+  m_Name: WaveSettings
+  m_EditorClassIdentifier:
+  _reduceOrdinaryEnemies: 1
+  _waves:
+  - Groups:
+    - CooldownToNext: 5
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+    - CooldownToNext: 4.9166667
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+    - CooldownToNext: 4.8333333
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+  - Groups:
+    - CooldownToNext: 4.75
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+    - CooldownToNext: 4.6666667
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+    - CooldownToNext: 4.5833333
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+    - CooldownToNext: 4.5
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+  - Groups:
+    - CooldownToNext: 4.4166667
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+    - CooldownToNext: 4.3333333
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+    - CooldownToNext: 4.25
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+    - CooldownToNext: 4.1666667
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+    - CooldownToNext: 4.0833333
+      Enemies:
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 50
+  - Groups:
+    - CooldownToNext: 4
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+    - CooldownToNext: 3.9166667
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+    - CooldownToNext: 3.8333333
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+    - CooldownToNext: 3.75
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+    - CooldownToNext: 3.6666667
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+    - CooldownToNext: 3.5833333
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+    - CooldownToNext: 3.5
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+    - CooldownToNext: 3.4166667
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+    - CooldownToNext: 3.3333333
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+    - CooldownToNext: 3.25
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 80
+  - Groups:
+    - CooldownToNext: 3.1666667
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 80
+    - CooldownToNext: 3.0833333
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 80
+    - CooldownToNext: 3
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 80
+    - CooldownToNext: 2.9166667
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 80
+    - CooldownToNext: 2.8333333
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 80
+    - CooldownToNext: 2.75
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 80
+    - CooldownToNext: 2.6666667
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 80
+    - CooldownToNext: 2.5833333
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 80
+    - CooldownToNext: 2.5
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 80
+    - CooldownToNext: 2.4166667
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 80
+    - CooldownToNext: 2.3333333
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 80
+    - CooldownToNext: 2.25
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 80
+    - CooldownToNext: 2.1666667
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 80
+    - CooldownToNext: 2.0833333
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 80
+    - CooldownToNext: 2
+      Enemies:
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 0
+      - Type: 50
+      - Type: 50
+      - Type: 80
+      - Type: 200

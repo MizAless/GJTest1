@@ -93,7 +93,7 @@ public class RunUI : MonoBehaviour
         }
         Text title = Label(_modal, "Victory", 140, 180, 1000, 160, 42);
         title.alignment = TextAnchor.MiddleCenter;
-        title.text = "ВСЕ " + GameScript.WaveCount + " ВОЛН ПРОЙДЕНЫ\nБосс повержен";
+        title.text = "ПОБЕДА";
         title.color = Gold;
         Text details = Label(_modal, "Statistics", 140, 350, 1000, 70, 22);
         details.alignment = TextAnchor.MiddleCenter;
