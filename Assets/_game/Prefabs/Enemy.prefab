@@ -8,6 +8,7 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
+  - component: {fileID: 5568369172040631590}
   - component: {fileID: 8751852636754551746}
   - component: {fileID: 8331290709805110776}
   - component: {fileID: 3550511817217055350}
@@ -199,3 +200,20 @@ MonoBehaviour:
   _framesPerSecond: 8
   _faceMovement: 1
   _faceNearestEnemy: 0
+--- !u!114 &5568369172040631590
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3637406703804334611}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 542b08c8cf59478da9d3f13770699556, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _body: {fileID: 3550511817217055350}
+  _decal: {fileID: 21300000, guid: 29a8c0148749469780a80a36f9399a7c, type: 3}
+  _size: 0.19
+  _lifetime: 2
+  _maximumDecals: 4

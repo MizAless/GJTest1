@@ -243,6 +243,7 @@ public class Enemy : MonoBehaviour
             bool hasElement = profile.Properties.Burn > 0 || profile.Properties.Chill > 0
                 || profile.Properties.Poison > 0 || profile.Properties.Bleed > 0 || profile.Properties.Puncture > 0;
             stage.PlayProjectileImpact(this, impactPoint.Value, direction, profile.Color, hasElement, visualDelay, _hitBlood3D);
+            GetComponent<EnemyHitDecals>()?.Show(impactPoint.Value, visualDelay);
         }
 
         TakeDamage(damage, profile.Color, direction,
