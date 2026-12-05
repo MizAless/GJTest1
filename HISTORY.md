@@ -978,3 +978,7 @@ Unity: STATIC_SHOOTER_VALIDATION_PASSED (D3D11), проверены шейдер
 ## Unity MCP
 
 UPM-пакет MCP for Unity закреплён на v10.3.0. Codex подключается к локальному HTTP-серверу по адресу http://127.0.0.1:8080/mcp. Сервер и uv установлены локально в .utmp/unity-mcp-runtime. Состояние подключения редактора видно в Window → MCP for Unity.
+
+## Посадка револьвера в руке героя
+
+Из Play Mode через Unity MCP перенесены локальная позиция HandSocket (0.869, 0.86, 0.205) в Gunslinger.prefab и порядок сортировки Revolver sprite (0) в Revolver.prefab. Поворот и масштаб совпали с префабами.
