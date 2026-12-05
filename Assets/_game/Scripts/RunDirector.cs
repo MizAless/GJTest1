@@ -200,7 +200,7 @@ public class RunDirector : MonoBehaviour
             _ui.Note($"Волна {Round} · группа {Pack} / {PackCount}");
             float nextGroupTime = Time.time + GameScript.GroupCooldown(wave, group);
             var members = new List<EnemyLife>();
-            yield return _spawner.SpawnPack(groups[group], members, reduceOrdinary: true,
+            yield return _spawner.SpawnPack(groups[group], members, reduceOrdinary: GameScript.Settings.ReduceOrdinaryEnemies,
                 skipRequested: () => _skipWaveRequested, onSkippedMember: health => CountSkippedEnemy(health));
             if (!_skipWaveRequested && group < groups.Length - 1)
             {
