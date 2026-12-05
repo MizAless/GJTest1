@@ -932,3 +932,7 @@ RenderTexture патронташа ограничен бюджетом 1080p, а
 перестраиваются. HUD защищён от расхождения длины массива и числа гнёзд;
 настройка ёмкости барабана применяется при инициализации забега.
 Unity: INTERMISSION_UI_VALIDATION_PASSED, PHYSICAL_BLOOD_VALIDATION_PASSED, COMBAT_CARTRIDGE_HUD_VALIDATION_PASSED.
+
+## Direct combat reticle movement
+
+Manual aim and auto aim without a target draw at the current mouse position. Auto aim projects its target directly after updating the camera. Camera parallax retains its smoothing.
