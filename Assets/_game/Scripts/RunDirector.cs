@@ -22,6 +22,8 @@ public class RunDirector : MonoBehaviour
     private Transform _collectionMuzzle;
     private bool _skipWaveRequested;
     private int _skippedCoinValue;
+    private WaveSettings.IntermissionStage[] _intermissionStages = Array.Empty<WaveSettings.IntermissionStage>();
+    private int _intermissionIndex;
 
     public static RunDirector Instance { get; private set; }
     public RunEconomyContext Economy { get; private set; }
@@ -35,6 +37,8 @@ public class RunDirector : MonoBehaviour
     public int PackCount { get; private set; }
     public bool ChoosingModule { get; private set; }
     public bool RewardsComplete { get; private set; }
+    public WaveSettings.IntermissionStage CurrentStage { get; private set; }
+    public bool HasNextStage => _intermissionIndex + 1 < _intermissionStages.Length;
     public PlayerHealth PlayerHealth { get; private set; }
     public AmmoItem[] Offers { get; private set; }
     public Shooter Shooter { get; private set; }
@@ -98,7 +102,16 @@ public class RunDirector : MonoBehaviour
             if (wave < GameScript.WaveCount)
             {
                 GameAudio.Play(SoundCue.WaveWin);
-                ShowReward();
+            }
+
+            _intermissionStages = GameScript.Settings.GetWave(wave).StagesAfterWave;
+            if (_intermissionStages.Length > 0)
+            {
+                _intermissionIndex = 0;
+                PrepareIntermissionStage();
+                Time.timeScale = 0;
+                SetPhase(RunPhase.Intermission);
+                _ui.ShowReward();
                 yield return new WaitUntil(() => !AwaitingReward || !IsCurrentRun(scope));
                 if (!IsCurrentRun(scope))
                 {
@@ -279,14 +292,12 @@ public class RunDirector : MonoBehaviour
         }
     }
 
-    private void ShowReward()
+    private void PrepareIntermissionStage()
     {
+        CurrentStage = _intermissionStages[_intermissionIndex];
         ChoosingModule = false;
-        RewardsComplete = false;
-        Offers = AmmoGenerator.Offer(false);
-        SetPhase(RunPhase.Intermission);
-        Time.timeScale = 0;
-        _ui.ShowReward();
+        RewardsComplete = CurrentStage != WaveSettings.IntermissionStage.Rewards;
+        Offers = RewardsComplete ? Array.Empty<AmmoItem>() : AmmoGenerator.Offer(false);
     }
 
     public void Choose(int offer, int slot)
@@ -311,10 +322,18 @@ public class RunDirector : MonoBehaviour
 
     public bool ContinueAfterRewards()
     {
-        if (!AwaitingReward || !RewardsComplete || !Economy.IsActive || Round >= GameScript.WaveCount)
+        if (!AwaitingReward || !RewardsComplete || !Economy.IsActive || _ui.UpgradeScreen.AwaitingConfirmation)
         {
             return false;
         }
+        if (HasNextStage)
+        {
+            _intermissionIndex++;
+            PrepareIntermissionStage();
+            _ui.ShowReward();
+            return true;
+        }
+
         _ui.HideReward();
         SetPhase(RunPhase.Starting);
         Time.timeScale = 1;

@@ -233,6 +233,11 @@ public static class FiveWaveRunValidation
                     && ((GameEconomy.CoinCollectionService)run.Coins).PendingCount == 0,
                     "Free rewards opened before loot collection finished");
                 Require(run.Round >= 1 && run.Round < 5, "Reward outside a wave break");
+                if (run.CurrentStage != WaveSettings.IntermissionStage.Rewards)
+                {
+                    Require(run.Offers.Length == 0 && run.ContinueAfterRewards(), "Optional stage did not advance");
+                    return;
+                }
                 Require(run.Offers.Length == 3, "Expected three reward offers");
                 bool expectedModule = _rewards % 2 == 1;
                 Require(run.ChoosingModule == expectedModule, "Expected bullet then module reward");

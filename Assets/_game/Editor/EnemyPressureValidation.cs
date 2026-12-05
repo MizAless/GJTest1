@@ -117,7 +117,10 @@ public static class EnemyPressureValidation
                 run.Choose(0, 0);
                 Require(run.ChoosingModule, "Bullet reward must precede module");
                 run.Choose(0, 0);
-                Require(run.ContinueAfterRewards(), "Next wave must start explicitly after rewards");
+                while (run.AwaitingReward)
+                {
+                    Require(run.ContinueAfterRewards(), "Intermission stage did not advance");
+                }
                 _phase = 7;
             }
             else if (_phase == 7 && run.Defeated)

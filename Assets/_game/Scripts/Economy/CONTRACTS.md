@@ -168,8 +168,8 @@ installs items. Free rewards and RunDirector stage order remain unchanged.
 ## Run integration — task 6
 
 `RunDirector.Phase : RunPhase`, `PhaseChanged : event Action<RunPhase>`.
-Combat -> ResolvingShots -> CollectingLoot -> Intermission (waves 1..4) or Victory
-(wave 5). All survivors and in-flight shot work finish before collection. Shards
+Combat -> ResolvingShots -> CollectingLoot -> configured WaveSettings stages ->
+next wave or victory. All survivors and in-flight shot work finish before collection. Shards
 and coins are awaited with scaled time running; only then the UI pauses the game.
 
 `RunDirector.Coins : ICoinCollectionService`,
@@ -177,10 +177,9 @@ and coins are awaited with scaled time running; only then the UI pauses the game
 `Crafting : ICraftingService`, `Shop : IShopService` are created before the first
 spawn. The run owns the services; pages reuse them. `RunServicesSettings` loads
 from `Economy/RunServices` and references existing prefab/balance assets.
-`ContinueAfterRewards()` is the only normal UI exit and requires both free rewards.
+`ContinueAfterRewards()` advances the configured stages. The rewards stage requires both free items.
 
 R and both restart buttons call `RunDirector.RestartCurrentScene()`: mark Restarting,
 dispose old scope, stop director coroutines, restore time and reload the saved scene.
 Defeat disposes/cancels without starting collection or victory. Unarrived loot is
-not awarded. A victorious scope keeps its wallet until restart/unload. No shop for
-wave 5 or automatic sixth wave. See README for balance and known limitations.
+not awarded. A victorious scope keeps its wallet until restart/unload. See README for the default stage order.

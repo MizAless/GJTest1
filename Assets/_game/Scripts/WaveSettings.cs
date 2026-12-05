@@ -4,10 +4,20 @@ using UnityEngine;
 [CreateAssetMenu(menuName = "Prototype/Wave Settings")]
 public sealed class WaveSettings : ScriptableObject
 {
+    public enum IntermissionStage
+    {
+        Rewards = 0,
+        Shop = 1,
+        Craft = 2
+    }
+
     [Serializable]
     public sealed class Wave
     {
         public Group[] Groups = Array.Empty<Group>();
+
+        [Tooltip("Stages opened in list order after the wave and loot collection. Leave empty to advance directly.")]
+        public IntermissionStage[] StagesAfterWave = Array.Empty<IntermissionStage>();
     }
 
     [Serializable]

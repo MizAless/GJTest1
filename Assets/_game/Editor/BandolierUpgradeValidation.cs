@@ -135,7 +135,10 @@ public static class BandolierUpgradeValidation
                 Require(ReferenceEquals(run.Drum.Sockets[4], _expectedReward), "Module reward not installed");
                 Require(run.RewardsComplete && run.AwaitingReward && _screen.IsOpen && Time.timeScale == 0,
                     "Both rewards must leave intermission open");
-                Click("Next wave");
+                while (run.AwaitingReward)
+                {
+                    Click("Next wave");
+                }
                 Require(!run.AwaitingReward && !_screen.IsOpen && Time.timeScale == 1, "Next wave did not close intermission");
                 Require(!run.SwapRewardCartridges(0, 1), "Rearranging is allowed outside the upgrade screen");
                 Debug.Log("BANDOLIER_UPGRADE_VALIDATION_PASSED: unscaled unroll, lift, swaps, spin, both selection orders, cancel, confirmation, stages and stacked tooltips");

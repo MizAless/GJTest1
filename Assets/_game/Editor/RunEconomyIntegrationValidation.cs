@@ -214,7 +214,6 @@ public static class RunEconomyIntegrationValidation
         {
             Require(!_screen.IsOpen && Time.timeScale > 0 && !_run.Shooter.TryFire(), "Collection exposed combat or shop.");
             RunUI.Instance.ShowReward();
-            _screen.ShowPage(IntermissionPage.Shop);
             Require(!_screen.IsOpen, "Shop opened during collection.");
             if (_run.Coins.IsCollecting && !_capturedCollection)
             {
@@ -282,11 +281,16 @@ public static class RunEconomyIntegrationValidation
     private static void CheckIntermission()
     {
         float[] expected = { 0.4f, 0.77f, 1.13f, 1.5f };
-        Click("Page Shop");
+        Require(!_run.ContinueAfterRewards(), "Skipped required rewards.");
+        _run.Choose(0, 4);
+        _run.Choose(0, 5);
+        Require(_run.RewardsComplete && _run.AwaitingReward && Time.timeScale == 0, "Rewards bypassed explicit continuation.");
+        Click("Next wave");
+        Require(_screen.CurrentPage == WaveSettings.IntermissionStage.Shop && Time.timeScale == 0,
+            "Shop did not open after rewards.");
         ShopVisit visit = _screen.ShopPage.Visit;
         Require(Mathf.Approximately(visit.RarityMultiplier, expected[_run.Round - 1]), "Wrong shop progression.");
-        Click("Page Craft");
-        Click("Page Shop");
+        _screen.ShopPage.Open();
         Require(ReferenceEquals(visit, _screen.ShopPage.Visit), "Navigation rerolled stock.");
         if (_run.Round == 1)
         {
@@ -297,15 +301,16 @@ public static class RunEconomyIntegrationValidation
             BuyCartridge(visit);
         }
         AssertBalances();
-        Click("Page Rewards");
-        Require(!_run.ContinueAfterRewards(), "Skipped required rewards.");
-        _run.Choose(0, 4);
-        _run.Choose(0, 5);
-        Require(_run.RewardsComplete && _run.AwaitingReward && Time.timeScale == 0, "Rewards bypassed explicit continuation.");
+        if (_screen.CurrentPage == WaveSettings.IntermissionStage.Shop)
+        {
+            Click("Next wave");
+        }
+        Require(_screen.CurrentPage == WaveSettings.IntermissionStage.Craft && Time.timeScale == 0,
+            "Craft did not open after shop.");
         if (_run.Round == 1)
         {
-            Require(ReferenceEquals(_craftedItem, _run.Drum.Cartridges[1]), "Free rewards lost the crafted swap.");
-            Require(JsonUtility.ToJson(_craftedItem.Archetype) == _intrinsic, "Intrinsic changed after rewards.");
+            Require(ReferenceEquals(_craftedItem, _run.Drum.Cartridges[1]), "Stage transition lost the crafted swap.");
+            Require(JsonUtility.ToJson(_craftedItem.Archetype) == _intrinsic, "Intrinsic changed during intermission.");
             Capture("intermission");
         }
         Click("Next wave");
@@ -328,7 +333,7 @@ public static class RunEconomyIntegrationValidation
         Require(offer.Purchased, "Earned coins could not buy a starter crafting shard.");
         _spentCoins += offer.Price;
         Add(BoughtShards, offer.Shard, offer.Quantity);
-        Click("Page Craft");
+        Click("Next wave");
         _craftedItem = _run.Drum.Cartridges[0];
         _intrinsic = JsonUtility.ToJson(_craftedItem.Archetype);
         Click("Craft shard Chaos T3");

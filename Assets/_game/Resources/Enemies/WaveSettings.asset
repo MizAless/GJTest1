@@ -30,6 +30,7 @@ MonoBehaviour:
       - Type: 0
       - Type: 0
       - Type: 0
+    StagesAfterWave: 000000000100000002000000
   - Groups:
     - CooldownToNext: 4.75
       Enemies:
@@ -59,6 +60,7 @@ MonoBehaviour:
       - Type: 0
       - Type: 50
       - Type: 50
+    StagesAfterWave: 000000000100000002000000
   - Groups:
     - CooldownToNext: 4.4166667
       Enemies:
@@ -90,6 +92,7 @@ MonoBehaviour:
       - Type: 50
       - Type: 50
       - Type: 50
+    StagesAfterWave: 000000000100000002000000
   - Groups:
     - CooldownToNext: 4
       Enemies:
@@ -161,6 +164,7 @@ MonoBehaviour:
       - Type: 50
       - Type: 50
       - Type: 80
+    StagesAfterWave: 000000000100000002000000
   - Groups:
     - CooldownToNext: 3.1666667
       Enemies:
@@ -312,3 +316,4 @@ MonoBehaviour:
       - Type: 50
       - Type: 80
       - Type: 200
+    StagesAfterWave:

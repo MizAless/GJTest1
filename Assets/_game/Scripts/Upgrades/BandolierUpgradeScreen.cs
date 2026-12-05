@@ -2,8 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using GameEconomy;
-
-public enum IntermissionPage { Rewards, Craft, Shop }
+using IntermissionStage = WaveSettings.IntermissionStage;
 
 public class BandolierUpgradeScreen : MonoBehaviour
 {
@@ -32,8 +31,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
     private Text _coins;
     private Text _confirmLabel;
     private Button _nextWave;
-    private readonly Button[] _tabs = new Button[3];
-    public IntermissionPage CurrentPage { get; private set; }
+    public IntermissionStage CurrentPage { get; private set; }
     public CraftingPage CraftPage => _craftPage;
     public ShopPage ShopPage => _shopPage;
     public bool AwaitingConfirmation => _selection.AwaitingConfirmation || _shopPage.AwaitingConfirmation;
@@ -58,7 +56,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
         Label(_view, "Bandolier title", new Vector2(0.43f, 0.79f), new Vector2(0.97f, 0.86f), 20).text = "ВАШ ПАТРОНТАШ";
         _rewards = Rect(_view, "Rewards page", Vector2.zero, Vector2.one);
         _rewardsDone = Label(_rewards, "Rewards complete", new Vector2(0.035f, 0.35f), new Vector2(0.37f, 0.7f), 23);
-        _rewardsDone.text = "Награды получены\n\nМожно улучшить патроны, заглянуть в магазин или продолжить бой.";
+        _rewardsDone.text = "Награды получены";
         for (int index = 0; index < 3; index++)
         {
             int offer = index;
@@ -142,14 +140,6 @@ public class BandolierUpgradeScreen : MonoBehaviour
         _shopPage = shop.gameObject.AddComponent<ShopPage>();
         _shopPage.Initialize(_run, _selection);
         _shopPage.Changed += Refresh;
-        string[] names = { "Награды", "Крафт", "Магазин" };
-        for (int index = 0; index < names.Length; index++)
-        {
-            IntermissionPage page = (IntermissionPage)index;
-            float left = 0.025f + index * 0.123f;
-            _tabs[index] = IntermissionWidgets.Button(_view, "Page " + page,
-                new Vector2(left, 0.815f), new Vector2(left + 0.115f, 0.865f), names[index], () => ShowPage(page));
-        }
         _coins = Label(_view, "Intermission coins", new Vector2(0.73f, 0.89f), new Vector2(0.97f, 0.965f), 22);
         _coins.alignment = TextAnchor.MiddleRight;
         _coins.color = Gold;
@@ -160,32 +150,17 @@ public class BandolierUpgradeScreen : MonoBehaviour
     public void ShowStage()
     {
         bool replay = !IsOpen;
-        if (replay)
-        {
-            CurrentPage = IntermissionPage.Rewards;
-            _craftPage.ClearSelection();
-            _shopPage.ClearSelection();
-        }
+        CurrentPage = _run.CurrentStage;
+        _craftPage.ClearSelection();
+        _shopPage.ClearSelection();
         _view.gameObject.SetActive(true);
         _view.SetAsLastSibling();
         _selection.Reset();
         _presentation.Open(replay);
-    }
-
-    public void ShowPage(IntermissionPage page)
-    {
-        if (!IsOpen || !_run.AwaitingReward)
-        {
-            return;
-        }
-        _craftPage.ClearSelection();
-        _shopPage.ClearSelection();
-        CurrentPage = page;
-        if (page == IntermissionPage.Shop)
+        if (CurrentPage == IntermissionStage.Shop)
         {
             _shopPage.Open();
         }
-        _selection.Reset();
     }
 
     public void SelectSlot(int slot)
@@ -194,11 +169,11 @@ public class BandolierUpgradeScreen : MonoBehaviour
         {
             return;
         }
-        if (CurrentPage == IntermissionPage.Craft && _craftPage.CapturesSlots)
+        if (CurrentPage == IntermissionStage.Craft && _craftPage.CapturesSlots)
         {
             _selection.FocusSlot(slot);
         }
-        else if (CurrentPage != IntermissionPage.Shop || !_shopPage.SelectSlot(slot))
+        else if (CurrentPage != IntermissionStage.Shop || !_shopPage.SelectSlot(slot))
         {
             _selection.SelectSlot(slot);
         }
@@ -218,7 +193,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
 
     public void ConfirmSelection()
     {
-        if (CurrentPage == IntermissionPage.Shop)
+        if (CurrentPage == IntermissionStage.Shop)
         {
             _shopPage.Confirm();
         }
@@ -286,29 +261,36 @@ public class BandolierUpgradeScreen : MonoBehaviour
             return;
         }
         HideTooltips();
-        bool rewards = CurrentPage == IntermissionPage.Rewards;
+        bool rewards = CurrentPage == IntermissionStage.Rewards;
         _rewards.gameObject.SetActive(rewards);
-        _craftPage.gameObject.SetActive(CurrentPage == IntermissionPage.Craft);
-        _shopPage.gameObject.SetActive(CurrentPage == IntermissionPage.Shop);
+        _craftPage.gameObject.SetActive(CurrentPage == IntermissionStage.Craft);
+        _shopPage.gameObject.SetActive(CurrentPage == IntermissionStage.Shop);
         _presentation.OffersVisible = rewards && !_run.RewardsComplete;
         _presentation.RefreshItems();
         _coins.text = "Монеты: " + _run.Economy.Inventory.Coins;
-        string[] titles = { "НАГРАДЫ", "КРАФТ", "МАГАЗИН" };
-        _heading.text = "ВОЛНА " + _run.Round + " ПРОЙДЕНА  /  " + titles[(int)CurrentPage];
-        for (int index = 0; index < _tabs.Length; index++)
+        string title = CurrentPage switch
         {
-            IntermissionWidgets.Select(_tabs[index], index == (int)CurrentPage);
-        }
+            IntermissionStage.Craft => "КРАФТ",
+            IntermissionStage.Shop => "МАГАЗИН",
+            _ => "НАГРАДЫ"
+        };
+        _heading.text = "ВОЛНА " + _run.Round + " ПРОЙДЕНА  /  " + title;
         RefreshRewards();
-        if (CurrentPage == IntermissionPage.Craft)
+        if (CurrentPage == IntermissionStage.Craft)
         {
             _craftPage.Refresh();
         }
-        else if (CurrentPage == IntermissionPage.Shop)
+        else if (CurrentPage == IntermissionStage.Shop)
         {
             _shopPage.Refresh();
         }
         _nextWave.interactable = _run.RewardsComplete && !AwaitingConfirmation;
+        Text nextLabel = _nextWave.GetComponentInChildren<Text>();
+        nextLabel.text = _run.HasNextStage ? "Следующий этап" : "Следующая волна";
+        if (!_run.HasNextStage && _run.Round == GameScript.WaveCount)
+        {
+            nextLabel.text = "Завершить забег";
+        }
         RefreshInstructions();
         RefreshConfirmation();
     }
@@ -316,7 +298,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
     private void RefreshRewards()
     {
         _rewardsDone.gameObject.SetActive(_run.RewardsComplete);
-        if (CurrentPage == IntermissionPage.Rewards && !_run.RewardsComplete)
+        if (CurrentPage == IntermissionStage.Rewards && !_run.RewardsComplete)
         {
             string type = _run.ChoosingModule ? "МОДУЛЬ  2 / 2" : "ПАТРОН  1 / 2";
             _heading.text = "ВОЛНА " + _run.Round + " ПРОЙДЕНА  /  " + type;
@@ -339,11 +321,11 @@ public class BandolierUpgradeScreen : MonoBehaviour
 
     private void RefreshInstructions()
     {
-        if (CurrentPage == IntermissionPage.Craft)
+        if (CurrentPage == IntermissionStage.Craft)
         {
             _instructions.text = "Осколок → патрон или модуль → новое свойство.\nСнимите выбор, чтобы переставлять патроны.";
         }
-        else if (CurrentPage == IntermissionPage.Shop)
+        else if (CurrentPage == IntermissionStage.Shop)
         {
             _instructions.text = _shopPage.SelectedOffer != null
                 ? "Выберите гнездо для купленного патрона."
@@ -351,7 +333,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
         }
         else if (_run.RewardsComplete)
         {
-            _instructions.text = "Бесплатные награды получены.\nПереставьте патроны или начните следующую волну.";
+            _instructions.text = "Бесплатные награды получены.\nМожно переставить патроны или продолжить.";
         }
         else
         {
@@ -372,7 +354,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
         {
             return;
         }
-        if (CurrentPage == IntermissionPage.Shop)
+        if (CurrentPage == IntermissionStage.Shop)
         {
             _confirmationText.text = _shopPage.ConfirmationText();
             _confirmLabel.text = "Купить и заменить";

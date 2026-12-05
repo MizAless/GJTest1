@@ -84,16 +84,18 @@ public static class IntermissionUiValidation
             {
                 Require(_screen.Presentation.Bandolier.Progress > 0.99f, "Paused bandolier did not unroll.");
                 Capture("rewards");
-                ValidateCrafting(run);
+                ValidateRewardsAndSwaps(run);
+                Click("Next wave");
                 _phaseTime = Time.unscaledTime;
                 _phase = 2;
             }
             else if (_phase == 2 && Time.unscaledTime - _phaseTime > 0.2f)
             {
-                Capture("craft-success");
                 ValidateShop(run);
                 Capture("shop", 1024, 768);
-                ValidateRewardsAndSwaps(run);
+                Click("Next wave");
+                ValidateCrafting(run);
+                Capture("craft-success");
                 _phaseTime = Time.unscaledTime;
                 _phase = 3;
             }
@@ -120,7 +122,8 @@ public static class IntermissionUiValidation
 
     private static void ValidateCrafting(RunDirector run)
     {
-        Click("Page Craft");
+        Require(_screen.CurrentPage == WaveSettings.IntermissionStage.Craft && Time.timeScale == 0,
+            "Craft did not open after shop.");
         AmmoDropTable table = Resources.Load<AmmoDropTable>(AmmoDropTable.ResourcePath);
         AmmoArchetype needle = table.Archetypes.Find(entry => entry.VisualIndex == 1);
         var target = new AmmoItem { Name = needle.Name, Archetype = needle, Rarity = BulletRarity.Common };
@@ -170,7 +173,8 @@ public static class IntermissionUiValidation
 
     private static void ValidateShop(RunDirector run)
     {
-        Click("Page Shop");
+        Require(_screen.CurrentPage == WaveSettings.IntermissionStage.Shop && Time.timeScale == 0,
+            "Shop did not open after rewards.");
         ShopVisit visit = _screen.ShopPage.Visit;
         ShopOffer ammo = visit.Offers.First(offer => offer.Kind == ShopProductKind.Cartridge);
         _shopOffer = ammo.Id;
@@ -192,8 +196,7 @@ public static class IntermissionUiValidation
             "Shop confirmation did not atomically install cartridge.");
         _screen.ShopPage.Confirm();
         Require(run.Economy.Inventory.Coins == coins - ammo.Price, "Repeated confirmation charged twice.");
-        Click("Page Craft");
-        Click("Page Shop");
+        _screen.ShopPage.Open();
         Require(ReferenceEquals(visit, _screen.ShopPage.Visit) && visit.Offers[0].Id == _shopOffer && ammo.Purchased,
             "Page navigation rerolled shop or lost sold state.");
         int shardIndex = Enumerable.Range(0, visit.Offers.Count).First(index => visit.Offers[index].Kind == ShopProductKind.Shard);
@@ -207,13 +210,11 @@ public static class IntermissionUiValidation
         Click("Shop product " + shardIndex);
         Require(shard.Purchased && run.Economy.Inventory.Coins == 200 - shard.Price
             && run.Economy.Inventory.GetShardCount(shard.Shard) == shards + shard.Quantity, "Shard UI purchase failed.");
-        Require(run.AwaitingReward && !run.RewardsComplete && Time.timeScale == 0,
-            "Optional pages bypassed mandatory rewards.");
+        Require(run.AwaitingReward && Time.timeScale == 0, "Shopping unpaused combat.");
     }
 
     private static void ValidateRewardsAndSwaps(RunDirector run)
     {
-        Click("Page Rewards");
         AmmoItem expected = run.Offers[0];
         Click("Upgrade offer 1");
         Click("Upgrade slot 1");
@@ -228,17 +229,12 @@ public static class IntermissionUiValidation
             && run.AwaitingReward && _screen.IsOpen && Time.timeScale == 0, "Free module stage auto-closed screen.");
         run.Choose(0, 0);
         Require(FindButton("Next wave").interactable, "Next-wave button remains disabled after rewards.");
-        foreach (string page in new[] { "Rewards", "Craft", "Shop" })
-        {
-            Click("Page " + page);
-            AmmoItem first = run.Drum.Cartridges[0];
-            AmmoItem socket = run.Drum.Sockets[0];
-            Click("Upgrade slot 1");
-            Click("Upgrade slot 2");
-            Require(ReferenceEquals(first, run.Drum.Cartridges[1]) && ReferenceEquals(socket, run.Drum.Sockets[0]),
-                "Swapping failed on page " + page);
-        }
-        Click("Page Rewards");
+        AmmoItem first = run.Drum.Cartridges[0];
+        AmmoItem socket = run.Drum.Sockets[0];
+        Click("Upgrade slot 1");
+        Click("Upgrade slot 2");
+        Require(ReferenceEquals(first, run.Drum.Cartridges[1]) && ReferenceEquals(socket, run.Drum.Sockets[0]),
+            "Swapping failed on the rewards stage.");
     }
 
     private static Button FindButton(string name)
