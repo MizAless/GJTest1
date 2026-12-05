@@ -29,6 +29,8 @@ Shader "Prototype/Enemy Hit Decal"
         Cull Off
         Lighting Off
         ZWrite Off
+        // Keep the coplanar decal above the body while preserving scene occlusion.
+        Offset -1, -2
         Blend One OneMinusSrcAlpha
 
         Pass
