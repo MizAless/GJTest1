@@ -39,7 +39,15 @@ public sealed class BoneLeaper : EnemyBehaviour
 
     public override void Initialize(Enemy owner, Transform target)
     {
-        _standingVisualScale = _visual.transform.localScale;
+        if (_shadow == null)
+        {
+            _standingVisualScale = _visual.transform.localScale;
+        }
+        _clock = 0f;
+        _nextMelee = 0f;
+        _currentSprite = null;
+        _body.localPosition = Vector3.zero;
+        _visual.flipX = false;
         _owner = owner;
         _target = target;
         _health = target != null ? target.GetComponent<PlayerHealth>() : null;
@@ -57,8 +65,11 @@ public sealed class BoneLeaper : EnemyBehaviour
         {
             oldAnimation.enabled = false;
         }
-        _shadow = SoftGroundShadow.Create(transform, Vector3.up * 0.025f, new Vector2(2.1f, 1.4f), 0);
-        _shadow.transform.rotation = Quaternion.Euler(90, 0, 0);
+        if (_shadow == null)
+        {
+            _shadow = SoftGroundShadow.Create(transform, Vector3.up * 0.025f, new Vector2(2.1f, 1.4f), 0);
+            _shadow.transform.rotation = Quaternion.Euler(90, 0, 0);
+        }
         SetState(BoneLeaperState.Running);
     }
 

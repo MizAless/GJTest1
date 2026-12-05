@@ -1,4 +1,4 @@
-﻿using DG.Tweening;
+using DG.Tweening;
 using UnityEngine;
 
 // Camera-facing core plus a persistent swept trail keeps fast shots readable at range.
@@ -24,8 +24,7 @@ public sealed class ProjectileVisual : MonoBehaviour
             return;
         }
 
-        var trace = new GameObject("Hitscan tracer", typeof(LineRenderer));
-        LineRenderer line = trace.GetComponent<LineRenderer>();
+        LineRenderer line = GameplayPool.RentView(typeof(LineRenderer), CreateTracer);
         line.sharedMaterial = _core.sharedMaterial;
         line.sortingOrder = _trail.sortingOrder;
         line.positionCount = 2;
@@ -45,11 +44,23 @@ public sealed class ProjectileVisual : MonoBehaviour
             float tail = Mathf.Clamp(progress - TracerLength, 0f, distance);
             line.SetPosition(0, start + direction * head);
             line.SetPosition(1, start + direction * tail);
-        }).SetEase(Ease.Linear).SetLink(trace).OnComplete(() => Destroy(trace));
+        }).SetEase(Ease.Linear).SetLink(line.gameObject).OnComplete(() => GameplayPool.Release(line.gameObject));
+    }
+
+    private static LineRenderer CreateTracer(Transform storage)
+    {
+        var trace = new GameObject("Hitscan tracer", typeof(LineRenderer));
+        trace.transform.SetParent(storage, false);
+        return trace.GetComponent<LineRenderer>();
     }
 
     public void Initialize(CombatProfile profile)
     {
+        _core.enabled = true;
+        _glow.enabled = true;
+        _trail.Clear();
+        _trail.emitting = true;
+        _sparks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         _color = profile.Color;
         _glow.color = new Color(_color.r, _color.g, _color.b, 0.4f);
         _core.color = new Color(1, 0.98f, 0.86f, 1);
@@ -90,12 +101,12 @@ public sealed class ProjectileVisual : MonoBehaviour
 
     public void Release()
     {
-        // Keep the path visible briefly after impact instead of deleting it with the projectile.
-        _trail.transform.SetParent(null, true);
+        // Move the entire visual so its trail can finish after the bullet is returned.
+        transform.SetParent(null, true);
+        _core.enabled = false;
+        _glow.enabled = false;
         _trail.emitting = false;
-        Destroy(_trail.gameObject, _trail.time + 0.05f);
-        _sparks.transform.SetParent(null, true);
         _sparks.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-        Destroy(_sparks.gameObject, 0.5f);
+        GameplayPool.Release(gameObject, Mathf.Max(_trail.time + 0.05f, 0.5f));
     }
 }

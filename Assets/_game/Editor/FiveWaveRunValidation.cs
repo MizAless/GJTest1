@@ -18,6 +18,8 @@ public static class FiveWaveRunValidation
     private static EnterPlayModeOptions _originalOptions;
     private static bool _sawBoss;
     private static double _nextProgressLog;
+    private static readonly Dictionary<int, EnemyLife> PreviousLives = new Dictionary<int, EnemyLife>();
+    private static bool _sawReusedEnemy;
 
     public static void Run()
     {
@@ -95,6 +97,21 @@ public static class FiveWaveRunValidation
         float speed = new SerializedObject(prefab).FindProperty("_speed").floatValue;
         Require(Mathf.Approximately(speed, 4.8f), "Expected enemy movement at triple prototype speed");
         Debug.Log("FIVE_WAVE_RULES_PASSED: 37 groups, 219 untrimmed slots, common starter loadouts");
+    }
+
+    private static void CheckReusedEnemies()
+    {
+        foreach (Enemy enemy in G.Enemies)
+        {
+            int instance = enemy.GetInstanceID();
+            var life = new EnemyLife(enemy);
+            if (PreviousLives.TryGetValue(instance, out EnemyLife previous) && !previous.Equals(life))
+            {
+                Require(!previous.IsAlive, "An old enemy reference resolved to a recycled enemy");
+                _sawReusedEnemy = true;
+            }
+            PreviousLives[instance] = life;
+        }
     }
 
     private static void ValidateStarter(BulletContainer drum)
@@ -202,6 +219,7 @@ public static class FiveWaveRunValidation
                 run.Drum.Rebuild();
                 _stage = 3;
             }
+            CheckReusedEnemies();
             if (run.Phase == RunPhase.CollectingLoot)
             {
                 CollectedWaves.Add(run.Round);
@@ -230,6 +248,7 @@ public static class FiveWaveRunValidation
             {
                 Require(_rewards == 8, "Expected eight rewards between five waves");
                 Require(VisitedGroups.Count == 37, "Not all groups were played");
+                Require(_sawReusedEnemy, "The run never reused an enemy instance");
                 Require(_sawBoss, "Final boss did not appear");
                 Require(CollectedWaves.Count == 5 && !run.Coins.IsCollecting && run.Shards.PendingCount == 0,
                     "Victory skipped final loot collection");

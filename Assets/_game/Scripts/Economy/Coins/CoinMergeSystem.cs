@@ -134,10 +134,11 @@ namespace GameEconomy
                 {
                     if (coin != null)
                     {
-                        coin.gameObject.SetActive(false);
-                        UnityEngine.Object.Destroy(coin.gameObject);
+                        GameplayPool.Release(coin.gameObject);
                     }
                 }
+                // The inputs can be rented by another merge while this result is still growing.
+                merge.Inputs.Clear();
                 merge.Result = _create(merge.Value, merge.Ground);
                 merge.Result.InFlight = true;
                 merge.Result.transform.position = merge.Center;
@@ -167,12 +168,12 @@ namespace GameEconomy
                 {
                     if (coin != null)
                     {
-                        UnityEngine.Object.Destroy(coin.gameObject);
+                        GameplayPool.Release(coin.gameObject);
                     }
                 }
                 if (merge.Result != null)
                 {
-                    UnityEngine.Object.Destroy(merge.Result.gameObject);
+                    GameplayPool.Release(merge.Result.gameObject);
                 }
             }
             _active.Clear();

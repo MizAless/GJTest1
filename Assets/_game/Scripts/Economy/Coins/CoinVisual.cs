@@ -26,27 +26,48 @@ namespace GameEconomy
         public int Value { get; private set; }
         public bool InFlight { get; set; }
 
+        internal static CoinVisual Create(Transform storage)
+        {
+            var root = new GameObject("Coin", typeof(CoinVisual));
+            root.transform.SetParent(storage, false);
+            var coin = root.GetComponent<CoinVisual>();
+            return coin;
+        }
+
+        private void EnsureVisual()
+        {
+            if (_disc != null)
+            {
+                return;
+            }
+            EnsureGeometry();
+            var disc = new GameObject("Gold coin", typeof(MeshFilter), typeof(MeshRenderer));
+            _disc = disc.transform;
+            _disc.SetParent(transform, false);
+            disc.GetComponent<MeshFilter>().sharedMesh = _mesh;
+            _renderer = disc.GetComponent<MeshRenderer>();
+            _renderer.sharedMaterial = _material;
+            _shadow = SoftGroundShadow.Create(transform, Vector3.zero, new Vector2(0.65f, 0.45f), 5);
+            _shadow.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+        }
+
         public void Initialize(int value, Vector3 ground, CoinDropSettings settings, float phase)
         {
+            EnsureVisual();
             Value = value;
             _ground = ground;
             _height = settings.HoverHeight;
             _phase = phase;
             _angle = phase * Mathf.Rad2Deg;
-            EnsureGeometry();
-            GameObject disc = new GameObject("Gold coin", typeof(MeshFilter), typeof(MeshRenderer));
-            _disc = disc.transform;
-            _disc.SetParent(transform, false);
+            SpinMultiplier = 1f;
+            InFlight = false;
+            _presentationScale = 1f;
             // Logarithmic growth keeps high denominations readable without giant coins.
             float valueDoublings = Mathf.Log(Mathf.Max(1, value), 2);
             float sizeGrowth = Mathf.Min(valueDoublings * SizeGrowthPerValueDoubling, MaximumSizeGrowth);
             float sizeMultiplier = 1 + sizeGrowth;
             _disc.localScale = Vector3.one * settings.CoinDiameter * sizeMultiplier;
-            disc.GetComponent<MeshFilter>().sharedMesh = _mesh;
-            _renderer = disc.GetComponent<MeshRenderer>();
-            _renderer.sharedMaterial = _material;
-            _shadow = SoftGroundShadow.Create(transform, Vector3.zero, new Vector2(0.65f, 0.45f) * sizeMultiplier, 5);
-            _shadow.transform.rotation = Quaternion.Euler(90, 0, 0);
+            _shadow.transform.localScale = new Vector3(0.65f * sizeMultiplier, 0.45f * sizeMultiplier, 1f);
             _baseDiscScale = _disc.localScale;
             _baseShadowScale = _shadow.transform.localScale;
             UpdatePose();

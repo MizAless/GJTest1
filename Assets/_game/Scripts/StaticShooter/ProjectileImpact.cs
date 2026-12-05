@@ -21,7 +21,7 @@ public sealed class ProjectileImpact : MonoBehaviour
 
         if (delay > 0f)
         {
-            StartCoroutine(PlayOnArrival(enemy, point, direction, tint, hasElement, delay));
+            StartCoroutine(PlayOnArrival(new EnemyLife(enemy), point, direction, tint, hasElement, delay));
         }
         else
         {
@@ -29,11 +29,11 @@ public sealed class ProjectileImpact : MonoBehaviour
         }
     }
 
-    private IEnumerator PlayOnArrival(Enemy enemy, Vector3 point, Vector3 direction, Color tint,
+    private IEnumerator PlayOnArrival(EnemyLife enemy, Vector3 point, Vector3 direction, Color tint,
         bool hasElement, float delay)
     {
         yield return new WaitForSeconds(delay);
-        Show(enemy, point, direction, tint, hasElement);
+        Show(enemy.IsAlive ? enemy.Enemy : null, point, direction, tint, hasElement);
     }
 
     private void Show(Enemy enemy, Vector3 point, Vector3 direction, Color tint, bool hasElement)

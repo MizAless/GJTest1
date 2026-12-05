@@ -195,7 +195,7 @@ public static class RunEconomyIntegrationValidation
         Require(death.RunId == _run.Economy.RunId && death.MaximumHealth > 0, "Invalid death snapshot.");
         foreach (ShardPickup pickup in ((ShardDropService)_run.Shards).GetComponentsInChildren<ShardPickup>())
         {
-            if (ObservedPickups.Add(pickup.GetInstanceID()))
+            if (ObservedPickups.Add(pickup.SpawnId))
             {
                 Add(SpawnedShards, pickup.Shard, 1);
             }

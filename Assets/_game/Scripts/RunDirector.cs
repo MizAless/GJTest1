@@ -199,7 +199,7 @@ public class RunDirector : MonoBehaviour
             Pack = group + 1;
             _ui.Note($"Волна {Round} · группа {Pack} / {PackCount}");
             float nextGroupTime = Time.time + GameScript.GroupCooldown(wave, group);
-            var members = new List<Enemy>();
+            var members = new List<EnemyLife>();
             yield return _spawner.SpawnPack(groups[group], members, reduceOrdinary: true,
                 skipRequested: () => _skipWaveRequested, onSkippedMember: health => CountSkippedEnemy(health));
             if (!_skipWaveRequested && group < groups.Length - 1)
@@ -253,9 +253,7 @@ public class RunDirector : MonoBehaviour
             }
 
             CountSkippedEnemy(enemy.MaxHealth);
-            G.Enemies.Remove(enemy);
-            enemy.gameObject.SetActive(false);
-            Destroy(enemy.gameObject);
+            enemy.Despawn();
         }
 
         // Real kills already produced loot. Only living and unspawned enemies need a direct coin payout.
@@ -263,11 +261,11 @@ public class RunDirector : MonoBehaviour
         ((ShardDropService)Shards).CollectImmediately();
     }
 
-    private IEnumerator WaitForNextGroup(List<Enemy> members, float deadline)
+    private IEnumerator WaitForNextGroup(List<EnemyLife> members, float deadline)
     {
         while (!_skipWaveRequested && Time.time < deadline)
         {
-            bool hasSurvivors = members.Exists(enemy => enemy != null && enemy.IsAlive);
+            bool hasSurvivors = members.Exists(enemy => enemy.IsAlive);
             if (!hasSurvivors)
             {
                 float clearDeadline = Mathf.Min(deadline, Time.time + ClearedGroupDelay);

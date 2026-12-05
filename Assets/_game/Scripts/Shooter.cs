@@ -10,7 +10,7 @@ public class ShotContext
     public Shooter Owner;
     public int Pending, Spawned, Hits;
     public bool Active = true, LimitReported;
-    public readonly HashSet<Enemy> HitTargets = new HashSet<Enemy>();
+    public readonly HashSet<EnemyLife> HitTargets = new HashSet<EnemyLife>();
     public bool Reserve()
     {
         if (!Active || Spawned >= 160)
@@ -38,12 +38,12 @@ public class Shooter : MonoBehaviour
     public BulletContainer Container => _bulletContainer;
     public bool IsFiring => _activeShots > 0;
     public int CompletedShots { get; private set; }
-    readonly HashSet<Enemy> _pastTargets = new HashSet<Enemy>();
+    readonly HashSet<EnemyLife> _pastTargets = new HashSet<EnemyLife>();
     void Start() { _bulletContainer.Init(); }
     public Enemy GetNearestEnemy() => Nearest(transform.position,null);
     public static Enemy Nearest(Vector3 from, HashSet<int> excluded)
     {
-        return G.Enemies.Where(e=>e!=null&&e.IsAlive&&(excluded==null||!excluded.Contains(e.GetInstanceID()))).OrderBy(e=>(e.transform.position-from).sqrMagnitude).FirstOrDefault();
+        return G.Enemies.Where(e=>e!=null&&e.IsAlive&&(excluded==null||!excluded.Contains(e.LifeId))).OrderBy(e=>(e.transform.position-from).sqrMagnitude).FirstOrDefault();
     }
     public bool TryFire()
     {
@@ -101,10 +101,14 @@ public class Shooter : MonoBehaviour
         foreach (var layer in layers)
             if (layer.Trigger == AmmoTrigger.ShotPastTargets)
                 foreach (var enemy in _pastTargets.ToArray())
-                    if (enemy != null && enemy.IsAlive) { enemy.ReceiveHit(profile,Vector3.zero); context.HitTargets.Add(enemy); }
+                    if (enemy.IsAlive)
+                    {
+                        enemy.Enemy.ReceiveHit(profile, Vector3.zero);
+                        context.HitTargets.Add(enemy);
+                    }
         context.Active = false;
         _pastTargets.Clear();
-        foreach (var enemy in context.HitTargets) if (enemy != null && enemy.IsAlive) _pastTargets.Add(enemy);
+        foreach (var enemy in context.HitTargets) if (enemy.IsAlive) _pastTargets.Add(enemy);
         CompletedShots++;
         _activeShots--;
     }
@@ -143,7 +147,7 @@ public class Shooter : MonoBehaviour
                 float angle = (n-(count-1)*.5f)*12f;
                 Vector3 axis = stage != null ? Vector3.up : Vector3.forward;
                 Vector3 ray = Quaternion.AngleAxis(angle, axis) * direction;
-                SpawnProjectile(context,profile,origin,ray,new HashSet<int>());
+                SpawnProjectile(context,profile,origin,ray,null);
             }
             OnShoot(direction);
             if (repeat < profile.Properties.Burst) yield return new WaitForSeconds(.09f);
@@ -152,7 +156,7 @@ public class Shooter : MonoBehaviour
     public void SpawnProjectile(ShotContext context, CombatProfile profile, Vector3 from, Vector3 direction, HashSet<int> visited)
     {
         if (!context.Reserve()) return;
-        var bullet = Instantiate(_bulletPrefab,from,Quaternion.identity);
+        var bullet = GameplayPool.Spawn(_bulletPrefab, from, Quaternion.identity);
         bullet.Configure(context,profile.Copy(),direction,_shootForce,visited);
     }
     void OnShoot(Vector3 direction)
@@ -215,8 +219,7 @@ public class Shooter : MonoBehaviour
 
         foreach (Bullet bullet in FindObjectsByType<Bullet>(FindObjectsSortMode.None))
         {
-            bullet.gameObject.SetActive(false);
-            Destroy(bullet.gameObject);
+            bullet.Cancel();
         }
     }
 

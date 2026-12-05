@@ -4,9 +4,9 @@ public class Explosion : MonoBehaviour
 {
     [SerializeField] private float lifetime = 0.52f;
 
-    private void Start()
+    private void OnEnable()
     {
-        Destroy(gameObject, lifetime);
+        GameplayPool.Release(gameObject, lifetime);
     }
 
     public void Visual(float radius, Color color)

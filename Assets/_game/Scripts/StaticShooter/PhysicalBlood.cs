@@ -11,6 +11,10 @@ public sealed class PhysicalBlood : MonoBehaviour
     private readonly HashSet<uint> _settled = new HashSet<uint>();
     private float _floorHeight;
     private float _nextContactCheck;
+    private ParticleSystem.MinMaxCurve _initialGravity;
+    private bool _initialCollision;
+    private bool _initialRotation;
+    private bool _sleeping;
 
     public float CleanupDelay => _particles.main.duration + _particles.main.startLifetime.constantMax + 0.2f;
     public int SettledCount => _settled.Count;
@@ -19,6 +23,9 @@ public sealed class PhysicalBlood : MonoBehaviour
     {
         _particles = GetComponent<ParticleSystem>();
         _buffer = new ParticleSystem.Particle[_particles.main.maxParticles];
+        _initialGravity = _particles.main.gravityModifier;
+        _initialCollision = _particles.collision.enabled;
+        _initialRotation = _particles.rotationOverLifetime.enabled;
         StaticShooterStage stage = StaticShooterStage.Instance;
         if (stage != null && stage.GroundSurface != null)
         {
@@ -28,9 +35,32 @@ public sealed class PhysicalBlood : MonoBehaviour
         }
     }
 
+    private void OnEnable()
+    {
+        _sleeping = false;
+        _settled.Clear();
+        _nextContactCheck = 0f;
+    }
+
+    private void OnDisable()
+    {
+        if (_particles == null)
+        {
+            return;
+        }
+
+        _particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = _particles.main;
+        main.gravityModifier = _initialGravity;
+        var collision = _particles.collision;
+        collision.enabled = _initialCollision;
+        var rotation = _particles.rotationOverLifetime;
+        rotation.enabled = _initialRotation;
+    }
+
     private void LateUpdate()
     {
-        if (Time.time < _nextContactCheck || Time.deltaTime <= 0f)
+        if (_sleeping || Time.time < _nextContactCheck || Time.deltaTime <= 0f)
         {
             return;
         }
@@ -78,7 +108,7 @@ public sealed class PhysicalBlood : MonoBehaviour
             collision.enabled = false;
             var rotation = _particles.rotationOverLifetime;
             rotation.enabled = false;
-            enabled = false;
+            _sleeping = true;
         }
     }
 }

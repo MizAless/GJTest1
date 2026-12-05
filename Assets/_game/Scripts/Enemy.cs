@@ -13,6 +13,11 @@ public class Enemy : MonoBehaviour
     [SerializeField] private ParticleSystem _hitBlood3D;
     [SerializeField] private ParticleSystem _deathBlood3D;
     [SerializeField] float _maxHealth = 30;
+    private static int _nextLifeId;
+    private Vector3 _prefabScale;
+    private bool _configured;
+    public int LifeId { get; private set; }
+
     public float Health { get; private set; }
     public float MaxHealth => _maxHealth;
     public bool HasTakenDamage { get; private set; }
@@ -90,6 +95,8 @@ public class Enemy : MonoBehaviour
     public int Count(string type) => _dots.Count(x => x.Type == type);
     void Awake()
     {
+        _prefabScale = transform.localScale;
+        LifeId = ++_nextLifeId;
         var shooter = FindAnyObjectByType<Shooter>();
         if (shooter != null) _player = shooter.transform;
         if (shooter != null)
@@ -125,7 +132,29 @@ public class Enemy : MonoBehaviour
     public void Configure(int health)
     {
         BindEconomy();
+        if (_configured)
+        {
+            LifeId = ++_nextLifeId;
+        }
+        _dead = false;
         _lastDamageSource = default;
+        _dots.Clear();
+        Cold = 0;
+        Punctures = 0;
+        Frozen = false;
+        _fireOverloadProgress = 0;
+        _poisonOverloadProgress = 0;
+        _flashUntil = 0;
+        _knockback = Vector3.zero;
+        _nextContactAttack = 0;
+        _nextPainReaction = 0;
+        _receivedHits = 0;
+        _projectileStaggerUntil = 0;
+        _roadEntry = null;
+        _sprite.flipX = false;
+        Rigidbody2D body = GetComponent<Rigidbody2D>();
+        body.velocity = Vector2.zero;
+        body.angularVelocity = 0;
         _maxHealth = Health = health;
         HasTakenDamage = false;
         Kind = health >= 200 ? "Босс" : health >= 80 ? "Большой" : health >= 50 ? "Средний" : "Хилый";
@@ -134,16 +163,30 @@ public class Enemy : MonoBehaviour
             Kind = _behaviour.DisplayName;
         }
         float size = health >= 200 ? 2.6f : health >= 80 ? 1.8f : health >= 50 ? 1.15f : 1f;
-        transform.localScale *= size;
+        transform.localScale = _prefabScale * size;
         _baseColor = health >= 200 ? new Color(1,.48f,.42f) : health >= 80 ? new Color(1,.77f,.57f) : Color.white;
         _sprite.color = _baseColor;
+        if (_healthBar == null)
+        {
+            CreateHealthBar();
+        }
+        if (_configured)
+        {
+            _behaviour?.Initialize(this, _player);
+            GetComponent<ApproachingEnemyVisual>()?.ResetImpact();
+        }
+        _configured = true;
+        UpdateHealthBar();
+    }
+
+    private void CreateHealthBar()
+    {
         if (_square == null) _square = Sprite.Create(Texture2D.whiteTexture, new Rect(0,0,Texture2D.whiteTexture.width,Texture2D.whiteTexture.height), new Vector2(.5f,.5f), 1);
         var back = new GameObject("Health background", typeof(SpriteRenderer));
         back.transform.SetParent(transform, false); back.transform.localPosition = new Vector3(0,.6f,0); back.transform.localScale = new Vector3(.45f,.035f,1);
         var bg = back.GetComponent<SpriteRenderer>(); bg.sprite = _square; bg.sortingOrder = 55; bg.color = new Color(.13f,.1f,.1f);
         var fill = new GameObject("Health", typeof(SpriteRenderer)); fill.transform.SetParent(back.transform, false);
         _healthBar = fill.GetComponent<SpriteRenderer>(); _healthBar.sprite = _square; _healthBar.sortingOrder = 56; _healthBar.color = new Color(.95f,.35f,.26f);
-        UpdateHealthBar();
     }
     void Update()
     {
@@ -515,11 +558,11 @@ public class Enemy : MonoBehaviour
         ParticleSystem hitPrefab = StaticShooterStage.Instance != null && _hitBlood3D != null ? _hitBlood3D : _hitVFX;
         if (!useProjectileImpact && hitPrefab != null)
         {
-            var hit = Instantiate(hitPrefab,AimPosition,Quaternion.identity);
+            var hit = GameplayPool.Spawn(hitPrefab, AimPosition, Quaternion.identity);
             PerspectiveEffects.Prepare(hit, AimPosition, 1.7f);
             hit.Play(true);
             PhysicalBlood blood = hit.GetComponent<PhysicalBlood>();
-            Destroy(hit.gameObject, blood != null ? blood.CleanupDelay : 1);
+            GameplayPool.Release(hit.gameObject, blood != null ? blood.CleanupDelay : 1);
         }
         if (Health <= 0)
         {
@@ -552,27 +595,31 @@ public class Enemy : MonoBehaviour
         if (_economy != null)
         {
             EnemyKind kind = EnemyDeathInfo.KindForHealth(_maxHealth);
-            _economy.PublishDeath(new EnemyDeathInfo(_economy.RunId, GetInstanceID(), kind,
+            _economy.PublishDeath(new EnemyDeathInfo(_economy.RunId, LifeId, kind,
                 _maxHealth, transform.position, AimPosition, SpawnWave, SpawnGroup, _lastDamageSource));
         }
         GameAudio.Play(SoundCue.EnemyDeath, transform.position);
         G.Enemies.Remove(this);
-        foreach (var c in GetComponents<Collider2D>()) c.enabled = false;
-        foreach (Collider collider in GetComponentsInChildren<Collider>())
-        {
-            collider.enabled = false;
-        }
         ParticleSystem deathPrefab = StaticShooterStage.Instance != null && _deathBlood3D != null ? _deathBlood3D : _onDeadVFX;
         if (deathPrefab != null)
         {
-            ParticleSystem effect = Instantiate(deathPrefab, AimPosition, Quaternion.identity);
+            ParticleSystem effect = GameplayPool.Spawn(deathPrefab, AimPosition, Quaternion.identity);
             PerspectiveEffects.Prepare(effect, AimPosition, 1.5f);
             effect.Play(true);
             PhysicalBlood blood = effect.GetComponent<PhysicalBlood>();
-            Destroy(effect.gameObject, blood != null ? blood.CleanupDelay : 2);
+            GameplayPool.Release(effect.gameObject, blood != null ? blood.CleanupDelay : 2);
         }
-        Destroy(gameObject);
+        Despawn();
     }
+
+    internal void Despawn()
+    {
+        _dead = true;
+        G.Enemies.Remove(this);
+        gameObject.SetActive(false);
+        GameplayPool.Release(gameObject);
+    }
+
     void OnDestroy() { G.Enemies.Remove(this); }
 }
 
@@ -583,7 +630,7 @@ public static class CombatEffects
     public static void Area(Vector3 origin, float damage, Color color, DamageSource source = default)
     {
         GameAudio.Play(SoundCue.Explosion, origin);
-        if (G.DataBase.ExplosionPrefab != null) Object.Instantiate(G.DataBase.ExplosionPrefab,origin,Quaternion.identity).Visual(Radius,color);
+        if (G.DataBase.ExplosionPrefab != null) GameplayPool.Spawn(G.DataBase.ExplosionPrefab, origin, Quaternion.identity).Visual(Radius,color);
         foreach (var e in InRadius(origin)) e.TakeDamage(damage,color,e.transform.position-origin, source.Kind == DamageKind.Unknown ? new DamageSource(DamageKind.Area) : source);
     }
 }

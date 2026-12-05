@@ -78,7 +78,8 @@ public sealed class EnemyHitDecals : MonoBehaviour
             }
         }
 
-        SpriteRenderer renderer = CreateMark();
+        SpriteRenderer renderer = GameplayPool.RentView(typeof(EnemyHitDecals), CreateMark, _body.transform);
+        renderer.sprite = _decal;
         renderer.enabled = false;
         _marks.Add(new Mark { Renderer = renderer, Anchor = anchor });
     }
@@ -169,18 +170,17 @@ public sealed class EnemyHitDecals : MonoBehaviour
             if (mark != null)
             {
                 mark.enabled = false;
-                Destroy(mark.gameObject);
+                GameplayPool.Release(mark.gameObject);
             }
         }
         _marks.Clear();
     }
 
-    private SpriteRenderer CreateMark()
+    private static SpriteRenderer CreateMark(Transform storage)
     {
         var markObject = new GameObject("Hit decal", typeof(SpriteRenderer));
-        markObject.transform.SetParent(_body.transform, false);
+        markObject.transform.SetParent(storage, false);
         var mark = markObject.GetComponent<SpriteRenderer>();
-        mark.sprite = _decal;
         if (_decalMaterial == null)
         {
             _decalMaterial = new Material(Resources.Load<Shader>("EnemyHitDecal"));

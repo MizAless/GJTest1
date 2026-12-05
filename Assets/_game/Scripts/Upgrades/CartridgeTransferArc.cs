@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using DG.Tweening;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,27 +10,15 @@ internal static class CartridgeTransferArc
     public static void Play(RectTransform parent, RectTransform source, RectTransform target,
         Color color, float duration, bool unscaledTime, object owner, Action onLaunch, Action onArrival)
     {
-        RectTransform root = new GameObject("Trigger transfer", typeof(RectTransform)).GetComponent<RectTransform>();
-        root.SetParent(parent, false);
+        ArcView view = GameplayPool.RentView(typeof(CartridgeTransferArc), CreateView, parent);
+        RectTransform root = (RectTransform)view.transform;
+        root.SetAsLastSibling();
         root.anchorMin = root.anchorMax = parent.pivot;
         root.anchoredPosition = Vector2.zero;
-        RawImage[] tail = new RawImage[TailLength];
-        for (int index = TailLength - 1; index >= 0; index--)
-        {
-            tail[index] = CartridgeUiGlow.Add(root, "Comet trail");
-        }
-
-        RawImage halo = CartridgeUiGlow.Add(root, "Comet glow");
-        RawImage core = CartridgeUiGlow.Add(root, "Comet core");
-        Image glint = new GameObject("Comet glint", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-        glint.rectTransform.SetParent(root, false);
-        glint.rectTransform.sizeDelta = Vector2.one * 3.8f;
-        glint.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-        glint.color = Color.Lerp(color, Color.white, 0.9f);
-        glint.raycastTarget = false;
+        view.Glint.color = Color.Lerp(color, Color.white, 0.9f);
         root.gameObject.SetActive(false);
 
-        DOVirtual.Float(0, 1, duration, progress => Draw(progress, source, target, root, halo, core, glint, tail, color))
+        DOVirtual.Float(0, 1, duration, progress => Draw(progress, source, target, root, view.Halo, view.Core, view.Glint, view.Tail, color))
             .SetEase(Ease.Linear)
             .SetUpdate(unscaledTime)
             .SetTarget(owner)
@@ -44,10 +32,36 @@ internal static class CartridgeTransferArc
             {
                 if (root != null)
                 {
-                    root.gameObject.SetActive(false);
-                    UnityEngine.Object.Destroy(root.gameObject);
+                    GameplayPool.Release(root.gameObject);
                 }
             });
+    }
+
+    private static ArcView CreateView(Transform storage)
+    {
+        var root = new GameObject("Trigger transfer", typeof(RectTransform), typeof(ArcView));
+        root.transform.SetParent(storage, false);
+        ArcView view = root.GetComponent<ArcView>();
+        for (int index = TailLength - 1; index >= 0; index--)
+        {
+            view.Tail[index] = CartridgeUiGlow.Add((RectTransform)root.transform, "Comet trail");
+        }
+        view.Halo = CartridgeUiGlow.Add((RectTransform)root.transform, "Comet glow");
+        view.Core = CartridgeUiGlow.Add((RectTransform)root.transform, "Comet core");
+        view.Glint = new GameObject("Comet glint", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        view.Glint.rectTransform.SetParent(root.transform, false);
+        view.Glint.rectTransform.sizeDelta = Vector2.one * 3.8f;
+        view.Glint.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        view.Glint.raycastTarget = false;
+        return view;
+    }
+
+    private sealed class ArcView : MonoBehaviour
+    {
+        public readonly RawImage[] Tail = new RawImage[TailLength];
+        public RawImage Halo;
+        public RawImage Core;
+        public Image Glint;
     }
 
     private static void Draw(float progress, RectTransform source, RectTransform target,

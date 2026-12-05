@@ -18,7 +18,8 @@ public class RunUI : MonoBehaviour
     private Text _coins;
     private BandolierUpgradeScreen _upgradeScreen;
     public BandolierUpgradeScreen UpgradeScreen => _upgradeScreen;
-    readonly Dictionary<Enemy,Text> _labels = new Dictionary<Enemy,Text>();
+    private readonly Dictionary<Enemy, Text> _labels = new Dictionary<Enemy, Text>();
+    private readonly List<Enemy> _expiredLabels = new List<Enemy>();
     static Color Panel => new Color(.07f,.1f,.15f,.96f);
     static Color Gold => new Color(1,.74f,.38f);
     public void Initialize(RunDirector run)
@@ -165,28 +166,59 @@ public class RunUI : MonoBehaviour
                 _round.text += " · ПЕРЕЗАРЯДКА";
             }
         }
-        foreach(var enemy in _labels.Keys.Where(e=>e==null||!e.IsAlive).ToArray()) { if(_labels[enemy]!=null) Destroy(_labels[enemy].gameObject);_labels.Remove(enemy); }
+        ReturnExpiredLabels();
         foreach(var enemy in G.Enemies)
         {
             if (enemy == null || !enemy.IsAlive || !enemy.HasTakenDamage)
             {
                 continue;
             }
-            if(!_labels.TryGetValue(enemy,out var label)) {label=Label(_root,"Enemy health",0,0,240,42,12);label.alignment=TextAnchor.MiddleCenter;_labels[enemy]=label;label.transform.SetAsFirstSibling();}
+            if(!_labels.TryGetValue(enemy,out var label)) {label=GameplayPool.RentView("Enemy health label", CreateEnemyLabel, _root);label.alignment=TextAnchor.MiddleCenter;_labels[enemy]=label;label.transform.SetAsFirstSibling();}
             Vector3 screen=Camera.main.WorldToScreenPoint(enemy.AimPosition + Vector3.up * (StaticShooterStage.Instance != null ? 1.8f * enemy.transform.localScale.y : 0.8f));
             RectTransformUtility.ScreenPointToLocalPointInRectangle(_root,screen,null,out var local);
             var r=label.rectTransform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.anchoredPosition=local;
             label.text=enemy.Kind+" "+enemy.Health.ToString("0.#")+" / "+enemy.MaxHealth.ToString("0")+"\n"+enemy.StatusSummary;
         }
     }
+    private void ReturnExpiredLabels()
+    {
+        foreach (Enemy enemy in _labels.Keys)
+        {
+            if (enemy == null || !enemy.IsAlive || !enemy.HasTakenDamage)
+            {
+                _expiredLabels.Add(enemy);
+            }
+        }
+        foreach (Enemy enemy in _expiredLabels)
+        {
+            Text label = _labels[enemy];
+            if (label != null)
+            {
+                GameplayPool.Release(label.gameObject);
+            }
+            _labels.Remove(enemy);
+        }
+        _expiredLabels.Clear();
+    }
+
+    private Text CreateEnemyLabel(Transform storage)
+    {
+        return Label(storage, "Enemy health", 0, 0, 240, 42, 12);
+    }
+
+    private Text CreateDamageLabel(Transform storage)
+    {
+        return Label(storage, "Hit damage", 0, 0, 120, 35, 22);
+    }
+
     public void Damage(Vector3 world,float amount,Color color) { StartCoroutine(FloatDamage(world,amount,color)); }
     IEnumerator FloatDamage(Vector3 world,float amount,Color color)
     {
-        var text=Label(_root,"Hit damage",0,0,120,35,22);text.transform.SetAsFirstSibling();text.alignment=TextAnchor.MiddleCenter;text.text="−"+amount.ToString("0.#");text.color=color;
+        var text=GameplayPool.RentView("Hit damage label", CreateDamageLabel, _root);text.transform.SetAsFirstSibling();text.alignment=TextAnchor.MiddleCenter;text.text="−"+amount.ToString("0.#");text.color=color;
         var r=text.rectTransform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);
         RectTransformUtility.ScreenPointToLocalPointInRectangle(_root,Camera.main.WorldToScreenPoint(world),null,out var local);
         float start=Time.time;while(Time.time-start<.55f) {float t=Time.time-start;r.anchoredPosition=local+Vector2.up*(20+t*65);text.color=new Color(color.r,color.g,color.b,1-t/.55f);yield return null;}
-        Destroy(text.gameObject);
+        GameplayPool.Release(text.gameObject);
     }
     void OnDestroy() { if(_canvas!=null) Destroy(_canvas.gameObject);if(Instance==this) Instance=null; }
 }

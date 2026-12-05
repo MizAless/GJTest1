@@ -14,7 +14,8 @@ public class Bullet : MonoBehaviour
     private ShotContext _context;
     private CombatProfile _profile;
     private Rigidbody2D _body;
-    private HashSet<int> _visited;
+    private readonly HashSet<int> _visited = new HashSet<int>();
+    private Collider2D[] _colliders;
     private int _pierce;
     private int _bounces;
     private float _expires;
@@ -30,7 +31,8 @@ public class Bullet : MonoBehaviour
         _body = GetComponent<Rigidbody2D>();
         _body.gravityScale = 0;
         _body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
-        foreach (Collider2D collider in GetComponents<Collider2D>())
+        _colliders = GetComponents<Collider2D>();
+        foreach (Collider2D collider in _colliders)
         {
             collider.isTrigger = true;
         }
@@ -40,10 +42,21 @@ public class Bullet : MonoBehaviour
     {
         _context = context;
         _profile = profile;
-        _visited = new HashSet<int>(visited);
+        _visited.Clear();
+        if (visited != null)
+        {
+            _visited.UnionWith(visited);
+        }
+        _destroying = false;
+        _trajectoryVersion = 0;
         _pierce = profile.Properties.Pierce;
         _bounces = profile.Properties.Ricochet;
         _threeDimensional = StaticShooterStage.Instance != null;
+        _body.simulated = !_threeDimensional;
+        foreach (Collider2D collider in _colliders)
+        {
+            collider.enabled = !_threeDimensional;
+        }
         _expires = Time.time + (_threeDimensional ? 2.5f : 1.2f);
         _velocity = direction.normalized * speed;
         if (_threeDimensional)
@@ -81,14 +94,23 @@ public class Bullet : MonoBehaviour
             SpriteRenderer sprite = GetComponent<SpriteRenderer>();
             if (sprite != null)
             {
+                sprite.enabled = true;
                 sprite.color = profile.Color;
+            }
+            foreach (ParticleSystem effect in _vfxs)
+            {
+                if (effect != null)
+                {
+                    effect.Play(true);
+                }
             }
         }
     }
 
     private void CreateTracer()
     {
-        _visual = Instantiate(StaticShooterStage.Instance.ProjectilePrefab, transform, false);
+        _visual = GameplayPool.Spawn(StaticShooterStage.Instance.ProjectilePrefab,
+            transform.position, transform.rotation, transform);
         _visual.Initialize(_profile);
     }
 
@@ -132,7 +154,7 @@ public class Bullet : MonoBehaviour
         foreach (RaycastHit hit in hits)
         {
             Enemy enemy = hit.collider.GetComponentInParent<Enemy>();
-            if (enemy != null && enemy.IsAlive && !_visited.Contains(enemy.GetInstanceID()))
+            if (enemy != null && enemy.IsAlive && !_visited.Contains(enemy.LifeId))
             {
                 transform.position = hit.point;
                 int trajectoryBeforeHit = _trajectoryVersion;
@@ -159,7 +181,7 @@ public class Bullet : MonoBehaviour
     private void HandleHit(Enemy enemy, Vector3 direction, Vector3? impactPoint = null, float visualDelay = 0f)
     {
         if (_destroying || _context == null || !_context.Active || !enemy.IsAlive
-            || !_visited.Add(enemy.GetInstanceID()))
+            || !_visited.Add(enemy.LifeId))
         {
             return;
         }
@@ -170,10 +192,10 @@ public class Bullet : MonoBehaviour
             return;
         }
         Vector3 position = enemy.AimPosition;
-        _context.HitTargets.Add(enemy);
+        _context.HitTargets.Add(new EnemyLife(enemy));
         enemy.ReceiveHit(_profile, direction, impactPoint, visualDelay);
         Enemy[] branches = G.Enemies.Where(target => target != null && target.IsAlive
-            && !_visited.Contains(target.GetInstanceID()))
+            && !_visited.Contains(target.LifeId))
             .OrderBy(target => (target.transform.position - position).sqrMagnitude)
             .Take(Mathf.Min(8, _profile.Properties.Split)).ToArray();
         foreach (Enemy next in branches)
@@ -200,6 +222,12 @@ public class Bullet : MonoBehaviour
         Finish();
     }
 
+    internal void Cancel()
+    {
+        Finish();
+        GameplayPool.Release(gameObject);
+    }
+
     private void Finish()
     {
         if (_destroying)
@@ -211,27 +239,49 @@ public class Bullet : MonoBehaviour
         {
             _visual.Release();
         }
-        foreach (Collider2D collider in GetComponents<Collider2D>())
+        _visual = null;
+        _body.simulated = false;
+        foreach (Collider2D collider in _colliders)
         {
             collider.enabled = false;
         }
+        if (!_threeDimensional)
+        {
+            SpriteRenderer sprite = GetComponent<SpriteRenderer>();
+            if (sprite != null)
+            {
+                sprite.enabled = false;
+            }
+            foreach (ParticleSystem effect in _vfxs)
+            {
+                if (effect != null)
+                {
+                    effect.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                }
+            }
+        }
+        CompleteShot();
+        GameplayPool.Release(gameObject, _threeDimensional ? 0f : 1f);
+    }
+
+    private void OnDisable()
+    {
         foreach (ParticleSystem effect in _vfxs)
         {
             if (effect != null)
             {
-                effect.transform.SetParent(null);
-                effect.Stop();
-                Destroy(effect.gameObject, 1);
+                effect.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             }
         }
-        Destroy(gameObject);
+        CompleteShot();
     }
 
-    private void OnDestroy()
+    private void CompleteShot()
     {
         if (_context != null)
         {
             _context.Pending = Mathf.Max(0, _context.Pending - 1);
+            _context = null;
         }
     }
 }

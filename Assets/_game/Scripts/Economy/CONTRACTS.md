@@ -52,8 +52,9 @@ wallet.AddShards(ice);
 Enemy marks itself dead before notification; repeated/reentrant damage does not
 publish again. Scope also deduplicates EnemyId. Object destruction or unloading
 alone never publishes. Enemy binds the scope and spawn wave/group in Awake/Configure;
-stragglers retain the group they spawned in. Current enemies are not pooled.
-Event occurs before removal/VFX/destruction; data is a value snapshot:
+stragglers retain the group they spawned in. EnemyId identifies one spawned
+life (`Enemy.LifeId`). It changes when the same prefab instance is reused.
+The event precedes removal, effects and return to the pool. Its data is a value snapshot:
 
 `DeathId`, `RunId` (Guid); `EnemyId` (int); `Kind` (Weak/Medium/Strong/Boss);
 `MaximumHealth`; `Position` (ground); `AimPosition` (body); `Wave`, `Group` (spawn);

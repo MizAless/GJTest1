@@ -104,8 +104,7 @@ namespace GameEconomy
 
         private CoinVisual CreateCoin(int value, Vector3 ground)
         {
-            CoinVisual coin = new GameObject("Coin " + value, typeof(CoinVisual)).GetComponent<CoinVisual>();
-            coin.transform.SetParent(transform, false);
+            CoinVisual coin = GameplayPool.RentView(typeof(CoinVisual), CoinVisual.Create, transform);
             float phase = ground.x * 1.7f + ground.z * 0.83f + value * 0.13f;
             coin.Initialize(value, ground, _settings, phase);
             return coin;
@@ -297,7 +296,7 @@ namespace GameEconomy
                     // Remove before notifying inventory observers: arrival can never be credited twice.
                     _flights.RemoveAt(index);
                     int value = flight.Coin.Value;
-                    Destroy(flight.Coin.gameObject);
+                    GameplayPool.Release(flight.Coin.gameObject);
                     _run.Inventory.AddCoins(value);
                     if (!IsCollecting)
                     {
@@ -381,14 +380,14 @@ namespace GameEconomy
             {
                 if (coin != null)
                 {
-                    Destroy(coin.gameObject);
+                    GameplayPool.Release(coin.gameObject);
                 }
             }
             foreach (Flight flight in _flights)
             {
                 if (flight.Coin != null)
                 {
-                    Destroy(flight.Coin.gameObject);
+                    GameplayPool.Release(flight.Coin.gameObject);
                 }
             }
             _pending.Clear();

@@ -1,4 +1,4 @@
-﻿using DG.Tweening;
+using DG.Tweening;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -14,9 +14,9 @@ internal static class CartridgeEjection
 
     public static void Play(RectTransform layer, RectTransform canvas, RawImage source, object owner)
     {
-        RawImage image = new GameObject("Ejected cartridge", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+        RawImage image = GameplayPool.RentView(typeof(CartridgeEjection), CreateImage, layer);
         RectTransform visual = image.rectTransform;
-        visual.SetParent(layer, false);
+        visual.SetAsLastSibling();
         visual.anchorMin = visual.anchorMax = layer.pivot;
         RectTransform origin = source.rectTransform;
         Vector2 start = layer.InverseTransformPoint(origin.TransformPoint(origin.rect.center));
@@ -57,10 +57,17 @@ internal static class CartridgeEjection
             {
                 if (image != null)
                 {
-                    image.enabled = false;
-                    Object.Destroy(image.gameObject);
+                    image.texture = null;
+                    GameplayPool.Release(image.gameObject);
                 }
             });
+    }
+
+    private static RawImage CreateImage(Transform storage)
+    {
+        var root = new GameObject("Ejected cartridge", typeof(RectTransform), typeof(RawImage));
+        root.transform.SetParent(storage, false);
+        return root.GetComponent<RawImage>();
     }
 
     private static Vector2 RelativeScale(RectTransform origin, RectTransform layer)

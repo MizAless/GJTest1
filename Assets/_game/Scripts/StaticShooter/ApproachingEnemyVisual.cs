@@ -49,6 +49,17 @@ public sealed class ApproachingEnemyVisual : MonoBehaviour
         _health = transform.Find("Health background");
     }
 
+    internal void ResetImpact()
+    {
+        _impactDirection = Vector3.zero;
+        _impactUntil = 0f;
+        if (_bodyVisual != null)
+        {
+            _bodyVisual.transform.localPosition = Vector3.zero;
+            _bodyVisual.transform.localRotation = Quaternion.identity;
+        }
+    }
+
     internal void Jolt(Vector3 direction)
     {
         _impactDirection = direction.normalized;

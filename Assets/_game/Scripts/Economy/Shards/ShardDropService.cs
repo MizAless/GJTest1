@@ -70,7 +70,7 @@ namespace GameEconomy.Shards
                 {
                     ground.y = _groundSurface.position.y;
                 }
-                ShardPickup pickup = Instantiate(kind.Prefab, transform);
+                ShardPickup pickup = GameplayPool.Spawn(kind.Prefab, transform.position, transform.rotation, transform);
                 pickup.Initialize(new ShardId(kind.Kind, grade), ground, _settings.Motion);
                 _pending.Add(pickup);
             }
@@ -103,7 +103,7 @@ namespace GameEconomy.Shards
                 }
                 _pending.RemoveAt(index);
                 ShardId shard = pickup.Shard;
-                Destroy(pickup.gameObject);
+                GameplayPool.Release(pickup.gameObject);
                 // Remove first: an inventory notification may end the run reentrantly.
                 RunEconomyContext scope = _run;
                 scope.Inventory.AddShards(shard);
@@ -134,7 +134,7 @@ namespace GameEconomy.Shards
                 if (pickup != null)
                 {
                     ShardId shard = pickup.Shard;
-                    Destroy(pickup.gameObject);
+                    GameplayPool.Release(pickup.gameObject);
                     scope.Inventory.AddShards(shard);
                 }
             }
@@ -146,7 +146,7 @@ namespace GameEconomy.Shards
             {
                 if (pickup != null)
                 {
-                    Destroy(pickup.gameObject);
+                    GameplayPool.Release(pickup.gameObject);
                 }
             }
             _pending.Clear();

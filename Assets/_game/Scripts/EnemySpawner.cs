@@ -20,7 +20,7 @@ public class EnemySpawner : MonoBehaviour
     private int _spawnedGroups;
     private EnemySpawnTable _spawnTable;
     public bool IsSpawning { get; private set; }
-    public IEnumerator SpawnPack(int[] health, List<Enemy> members = null, bool reduceOrdinary = false,
+    public IEnumerator SpawnPack(int[] health, List<EnemyLife> members = null, bool reduceOrdinary = false,
         System.Func<bool> skipRequested = null, System.Action<int> onSkippedMember = null)
     {
         if (IsSpawning)
@@ -80,21 +80,21 @@ public class EnemySpawner : MonoBehaviour
                 canUseRoadSpawn = false;
             }
 
-            Enemy enemy = Instantiate(prefabs[index], position, Quaternion.identity);
+            Enemy enemy = GameplayPool.Spawn(prefabs[index], position, Quaternion.identity);
+            enemy.Configure(health[index]);
             if (roadEntry != null)
             {
                 enemy.SetRoadEntry(roadEntry.position);
             }
-            enemy.Configure(health[index]);
             if (StaticShooterStage.Instance != null)
             {
-                if (enemy.GetComponent<EnemyBehaviour>() == null)
+                if (enemy.GetComponent<EnemyBehaviour>() == null && !enemy.TryGetComponent<ApproachingEnemyVisual>(out _))
                 {
                     enemy.gameObject.AddComponent<ApproachingEnemyVisual>();
                 }
             }
             G.Enemies.Add(enemy);
-            members?.Add(enemy);
+            members?.Add(new EnemyLife(enemy));
             if (member < selected.Length - 1)
             {
                 float delay = Mathf.Min(_spawnTime, 0.2f);

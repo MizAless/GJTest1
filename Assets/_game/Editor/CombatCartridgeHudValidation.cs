@@ -216,7 +216,7 @@ public static class CombatCartridgeHudValidation
         RectTransform origin = Icon(0).rectTransform;
         _ejectionStartY = _ejections.InverseTransformPoint(origin.TransformPoint(origin.rect.center)).y;
         Require(_drum.BeginShot(out int index) && index == 0, "Could not spend first cartridge");
-        _elapsedSinceShot = Time.unscaledTime;
+        _elapsedSinceShot = Time.time;
         Time.timeScale = 0.35f;
         _step = 3;
     }
@@ -238,7 +238,8 @@ public static class CombatCartridgeHudValidation
                 Capture("ejection");
             }
         }
-        if (Time.unscaledTime - _elapsedSinceShot < 0.55f)
+        // Rotation advances on the scaled clock, including when a capture stalls a frame.
+        if (Time.time - _elapsedSinceShot < 0.19f)
         {
             return;
         }
@@ -246,7 +247,7 @@ public static class CombatCartridgeHudValidation
         Time.timeScale = 1f;
         Require(_sawEjection && _sawTailFade, "Expected a physical ejection and simultaneous fade at the tail");
         Require(Mathf.Approximately(spent.anchorMin.x, 5f / 6f)
-            && Mathf.Approximately(next.anchorMin.x, 0f) && Mathf.Approximately(returning.alpha, 1f),
+            && Mathf.Abs(next.anchorMin.x) < 0.0001f && Mathf.Approximately(returning.alpha, 1f),
             "The cartridge row did not wrap to the left");
         Require(Icon(0).color.a < 0.55f && Icon(1).transform.localScale.x > 1.1f, "Spent/current cartridges look the same");
         Require(!IsLit(2) && !_hud.GetComponent<StackedUpgradeTooltip>().IsVisible, "Hover state was not cleared");

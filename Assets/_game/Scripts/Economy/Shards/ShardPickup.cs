@@ -13,19 +13,33 @@ namespace GameEconomy.Shards
         private float _age;
         private float _phase;
         private float _side;
+        private static int _nextSpawnId;
         private float _size;
+        private Vector3 _bodyScale;
+        private Quaternion _bodyRotation;
+
+        private void Awake()
+        {
+            _bodyScale = _body.localScale;
+            _bodyRotation = _body.localRotation;
+        }
+        public int SpawnId { get; private set; }
         public ShardId Shard { get; private set; }
         public bool Arrived { get; private set; }
 
         public void Initialize(ShardId shard, Vector3 ground, ShardMotionSettings motion)
         {
+            SpawnId = ++_nextSpawnId;
+            Arrived = false;
+            _age = 0f;
+            _body.localRotation = _bodyRotation;
             Shard = shard;
             _motion = motion;
             _ground = ground;
             _phase = Random.value * Mathf.PI * 2;
             _side = Random.value < 0.5f ? -1 : 1;
             _size = 1f + (3 - (int)shard.Grade) * 0.2f;
-            _body.localScale *= _size;
+            _body.localScale = _bodyScale * _size;
             int markCount = 4 - (int)shard.Grade;
             for (int index = 0; index < _qualityMarks.Length; index++)
             {

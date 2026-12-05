@@ -34,6 +34,11 @@ public sealed class SpittingBat : EnemyBehaviour
 
     public override void Initialize(Enemy owner, Transform target)
     {
+        _flightTime = 0f;
+        _releasedSlime = false;
+        _slime.enabled = false;
+        _visual.flipX = false;
+        SetState(FlightState.Approach);
         _owner = owner;
         _target = target;
         _playerHealth = target != null ? target.GetComponent<PlayerHealth>() : null;
@@ -54,8 +59,12 @@ public sealed class SpittingBat : EnemyBehaviour
         {
             animation.enabled = false;
         }
-        _shadow = SoftGroundShadow.Create(transform, Vector3.up * 0.025f, new Vector2(1.45f, 0.85f), 0);
-        _shadow.transform.rotation = Quaternion.Euler(90, 0, 0);
+        if (_shadow == null)
+        {
+            _shadow = SoftGroundShadow.Create(transform, Vector3.up * 0.025f, new Vector2(1.45f, 0.85f), 0);
+            _shadow.transform.rotation = Quaternion.Euler(90, 0, 0);
+        }
+        UpdatePose();
     }
 
     public override void TickBehaviour(float deltaTime)
