@@ -114,6 +114,7 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
+  - component: {fileID: 5568369172040631590}
   - component: {fileID: 5248084744622123330}
   - component: {fileID: 1586467523204420582}
   - component: {fileID: 9221831018630783991}
@@ -392,3 +393,20 @@ ParticleSystem:
   m_CorrespondingSourceObject: {fileID: 7786466879442094140, guid: 8c06e0dfe5c1edd4b819ed889b72bbc6, type: 3}
   m_PrefabInstance: {fileID: 2003344187028804522}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &5568369172040631590
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3338929759799346035}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 542b08c8cf59478da9d3f13770699556, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _body: {fileID: 6238879196006726293}
+  _decal: {fileID: 21300000, guid: 0203f1e769d2497193e545b2339fc373, type: 3}
+  _size: 0.19
+  _lifetime: 2
+  _maximumDecals: 4
