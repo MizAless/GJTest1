@@ -8,13 +8,19 @@ public sealed class EnemyHitDecals : MonoBehaviour
     private static readonly int BodyTexture = Shader.PropertyToID("_BodyTex");
     private static readonly int BodyRect = Shader.PropertyToID("_BodyRect");
     private static readonly int BodyMapping = Shader.PropertyToID("_BodyMapping");
+    private static readonly int UseBoneRegion = Shader.PropertyToID("_UseBoneRegion");
+    private static readonly int BoneRegion = Shader.PropertyToID("_BoneRegion");
+    private static readonly int BoneDecal = Shader.PropertyToID("_BoneDecal");
     private static Material _decalMaterial;
 
     private MaterialPropertyBlock _maskProperties;
 
     [SerializeField] private SpriteRenderer _body;
     [SerializeField] private Sprite _decal;
-    [SerializeField, Range(0.05f, 1f)] private float _size = 0.57f;
+    [SerializeField] private Sprite _boneRegionPose;
+    [SerializeField] private Texture2D _boneRegion;
+    [SerializeField] private Sprite _boneDecal;
+    [SerializeField, Range(0.05f, 1f)] private float _size = 0.38f;
     [SerializeField, Min(0.1f)] private float _lifetime = 2f;
     [SerializeField, Min(1)] private int _maximumDecals = 4;
 
@@ -108,6 +114,13 @@ public sealed class EnemyHitDecals : MonoBehaviour
         _maskProperties.SetVector(BodyMapping, new Vector4(
             scale * pixelsPerUnit / rect.width, scale * pixelsPerUnit / rect.height,
             centerPixels.x / rect.width, centerPixels.y / rect.height));
+        bool useBoneRegion = pose == _boneRegionPose && _boneRegion != null && _boneDecal != null;
+        _maskProperties.SetFloat(UseBoneRegion, useBoneRegion ? 1f : 0f);
+        if (useBoneRegion)
+        {
+            _maskProperties.SetTexture(BoneRegion, _boneRegion);
+            _maskProperties.SetTexture(BoneDecal, _boneDecal.texture);
+        }
         mark.SetPropertyBlock(_maskProperties);
     }
 

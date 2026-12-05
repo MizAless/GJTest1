@@ -6,6 +6,9 @@ Shader "Prototype/Enemy Hit Decal"
         [PerRendererData] _BodyTex ("Enemy Sprite", 2D) = "white" {}
         [PerRendererData] _BodyRect ("Enemy Sprite UV Rect", Vector) = (0, 0, 1, 1)
         [PerRendererData] _BodyMapping ("Decal to Enemy Sprite", Vector) = (1, 1, 0, 0)
+        [PerRendererData] _UseBoneRegion ("Use Bone Region", Float) = 0
+        [PerRendererData] _BoneRegion ("Bone Region Mask", 2D) = "black" {}
+        [PerRendererData] _BoneDecal ("Bone Decal", 2D) = "white" {}
         _Color ("Tint", Color) = (1, 1, 1, 1)
         [HideInInspector] _RendererColor ("Renderer Color", Color) = (1, 1, 1, 1)
         [HideInInspector] _Flip ("Flip", Vector) = (1, 1, 1, 1)
@@ -39,6 +42,9 @@ Shader "Prototype/Enemy Hit Decal"
             sampler2D _BodyTex;
             float4 _BodyRect;
             float4 _BodyMapping;
+            float _UseBoneRegion;
+            sampler2D _BoneRegion;
+            sampler2D _BoneDecal;
 
             struct DecalVaryings
             {
@@ -67,7 +73,13 @@ Shader "Prototype/Enemy Hit Decal"
                 float2 inset = min(input.bodyUv, 1.0 - input.bodyUv);
                 clip(min(inset.x, inset.y));
                 float2 textureUv = _BodyRect.xy + input.bodyUv * _BodyRect.zw;
-                fixed4 color = SampleSpriteTexture(input.decalUv) * input.color;
+                fixed4 decal = SampleSpriteTexture(input.decalUv);
+                if (_UseBoneRegion > 0.5 && tex2D(_BoneRegion, input.bodyUv).r > 0.5)
+                {
+                    decal = tex2D(_BoneDecal, input.decalUv);
+                }
+
+                fixed4 color = decal * input.color;
                 color.a *= tex2D(_BodyTex, textureUv).a;
                 color.rgb *= color.a;
                 return color;
