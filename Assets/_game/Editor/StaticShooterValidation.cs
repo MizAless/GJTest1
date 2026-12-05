@@ -103,7 +103,9 @@ public static class StaticShooterValidation
                     Transform body = enemy.transform.Find("Enemy sprite");
                     Transform decal = body != null ? body.Find("Hit decal") : null;
                     return decal != null && decal.TryGetComponent(out SpriteRenderer renderer)
-                        && renderer.enabled && renderer.sprite != null;
+                        && renderer.enabled && renderer.sprite != null
+                        && renderer.sharedMaterial.shader.name == "Prototype/Enemy Hit Decal"
+                        && !ShaderUtil.ShaderHasError(renderer.sharedMaterial.shader);
                 }), "A direct hit must leave a visible decal on the ordinary enemy sprite.");
                 stage.SetAutoAim(false);
                 Require(UnityEngine.Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None)
