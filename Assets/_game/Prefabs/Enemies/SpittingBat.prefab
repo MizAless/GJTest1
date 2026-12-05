@@ -424,5 +424,3 @@ MonoBehaviour:
   _body: {fileID: 2455774984888616358}
   _decal: {fileID: 21300000, guid: 0d9d9629af584af48147dc61ceb79d1b, type: 3}
   _size: 0.38
-  _lifetime: 2
-  _maximumDecals: 4

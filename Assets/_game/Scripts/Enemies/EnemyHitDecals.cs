@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -21,11 +22,7 @@ public sealed class EnemyHitDecals : MonoBehaviour
     [SerializeField] private Texture2D _boneRegion;
     [SerializeField] private Sprite _boneDecal;
     [SerializeField, Range(0.05f, 1f)] private float _size = 0.38f;
-    [SerializeField, Min(0.1f)] private float _lifetime = 2f;
-    [SerializeField, Min(1)] private int _maximumDecals = 4;
-
-    private SpriteRenderer[] _marks;
-    private int _nextMark;
+    private readonly List<SpriteRenderer> _marks = new List<SpriteRenderer>();
 
     internal void SetBody(SpriteRenderer body)
     {
@@ -57,15 +54,20 @@ public sealed class EnemyHitDecals : MonoBehaviour
             yield return new WaitForSeconds(delay);
         }
 
+        if (_body == null)
+        {
+            yield break;
+        }
+
         SpriteRenderer mark = CreateMark();
         Sprite maskedPose = null;
-        float startTime = Time.time;
-        while (mark != null && _body != null && _body.sprite != null)
+        while (mark != null && _body != null)
         {
-            float remaining = 1f - (Time.time - startTime) / _lifetime;
-            if (remaining <= 0f)
+            if (_body.sprite == null)
             {
-                break;
+                mark.enabled = false;
+                yield return null;
+                continue;
             }
 
             Bounds bounds = _body.sprite.bounds;
@@ -85,13 +87,8 @@ public sealed class EnemyHitDecals : MonoBehaviour
             mark.sortingLayerID = _body.sortingLayerID;
             mark.sortingOrder = _body.sortingOrder + 1;
             mark.enabled = _body.enabled;
-            mark.color = new Color(1f, 1f, 1f, Mathf.Clamp01(remaining * 3f) * _body.color.a);
+            mark.color = new Color(1f, 1f, 1f, _body.color.a);
             yield return null;
-        }
-
-        if (mark != null)
-        {
-            Destroy(mark.gameObject);
         }
     }
 
@@ -127,35 +124,19 @@ public sealed class EnemyHitDecals : MonoBehaviour
     private void OnDisable()
     {
         StopAllCoroutines();
-        if (_marks == null)
+        foreach (SpriteRenderer mark in _marks)
         {
-            return;
-        }
-
-        for (int index = 0; index < _marks.Length; index++)
-        {
-            SpriteRenderer mark = _marks[index];
             if (mark != null)
             {
                 mark.enabled = false;
                 Destroy(mark.gameObject);
             }
-            _marks[index] = null;
         }
+        _marks.Clear();
     }
 
     private SpriteRenderer CreateMark()
     {
-        if (_marks == null)
-        {
-            _marks = new SpriteRenderer[Mathf.Max(1, _maximumDecals)];
-        }
-
-        if (_marks[_nextMark] != null)
-        {
-            Destroy(_marks[_nextMark].gameObject);
-        }
-
         var markObject = new GameObject("Hit decal", typeof(SpriteRenderer));
         markObject.transform.SetParent(_body.transform, false);
         var mark = markObject.GetComponent<SpriteRenderer>();
@@ -166,8 +147,7 @@ public sealed class EnemyHitDecals : MonoBehaviour
             _decalMaterial.hideFlags = HideFlags.HideAndDontSave;
         }
         mark.sharedMaterial = _decalMaterial;
-        _marks[_nextMark] = mark;
-        _nextMark = (_nextMark + 1) % _marks.Length;
+        _marks.Add(mark);
         return mark;
     }
 }
