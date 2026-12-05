@@ -933,6 +933,10 @@ RenderTexture патронташа ограничен бюджетом 1080p, а
 настройка ёмкости барабана применяется при инициализации забега.
 Unity: INTERMISSION_UI_VALIDATION_PASSED, PHYSICAL_BLOOD_VALIDATION_PASSED, COMBAT_CARTRIDGE_HUD_VALIDATION_PASSED.
 
+## Direct combat reticle movement
+
+Manual aim and auto aim without a target draw at the current mouse position. Auto aim projects its target directly after updating the camera. Camera parallax retains its smoothing.
+
 ## Отладочный пропуск волны
 
 Q в редакторе и Development Build завершает текущую волну. К выпавшим монетам прибавляется стоимость живых и ещё не появившихся врагов с учётом правил спавна и CoinDropSettings. Уже выпавшие осколки зачисляются сразу. После пропуска открываются награды, а после последней волны — экран победы.

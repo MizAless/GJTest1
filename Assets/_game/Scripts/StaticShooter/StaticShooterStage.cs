@@ -16,8 +16,7 @@ public sealed class StaticShooterStage : MonoBehaviour
     private RevolverVisual _weapon;
     private ProjectileImpact _projectileImpact;
     private Vector2 _look;
-    private Vector2 _reticlePosition;
-    private bool _trackingAutoTarget;
+    private Vector2? _autoReticlePosition;
     private Vector3 _cameraRestPosition;
     private Sprite _leftForeground;
     private Sprite _rightForeground;
@@ -246,19 +245,15 @@ public sealed class StaticShooterStage : MonoBehaviour
         if (enemy != null)
         {
             Vector3 screenPoint = _camera.WorldToScreenPoint(aim);
-            Vector2 destination = screenPoint.z > 0f
+            _autoReticlePosition = screenPoint.z > 0f
                 ? new Vector2(Mathf.Clamp(screenPoint.x, 12f, Screen.width - 12f),
                     Mathf.Clamp(screenPoint.y, 12f, Screen.height - 12f))
                 : new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-            Vector2 from = _trackingAutoTarget ? _reticlePosition : mouse;
-            _reticlePosition = Vector2.Lerp(from, destination, 1f - Mathf.Exp(-18f * deltaTime));
         }
         else
         {
-            _reticlePosition = mouse;
+            _autoReticlePosition = null;
         }
-
-        _trackingAutoTarget = enemy != null;
     }
 
     private Enemy FindAutoTarget()
@@ -298,7 +293,8 @@ public sealed class StaticShooterStage : MonoBehaviour
         {
             return;
         }
-        Vector2 mouse = new Vector2(_reticlePosition.x, Screen.height - _reticlePosition.y);
+        Vector2 screenPosition = _autoReticlePosition ?? (Vector2)Input.mousePosition;
+        Vector2 mouse = new Vector2(screenPosition.x, Screen.height - screenPosition.y);
         GUI.color = new Color(1, 0.91f, 0.67f);
         GUI.DrawTexture(new Rect(mouse.x - 12, mouse.y, 8, 2), Texture2D.whiteTexture);
         GUI.DrawTexture(new Rect(mouse.x + 5, mouse.y, 8, 2), Texture2D.whiteTexture);
