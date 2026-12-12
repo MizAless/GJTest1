@@ -9,6 +9,8 @@ namespace GameEconomy.Shards
         [SerializeField] private GameObject[] _qualityMarks;
         private ShardMotionSettings _motion;
         private Vector3 _ground;
+        private float _shadowHeight;
+        private Vector3 _shadowScale;
         private Vector3 _flightStart;
         private float _age;
         private float _phase;
@@ -23,6 +25,7 @@ namespace GameEconomy.Shards
         private void Awake()
         {
             _bodyScale = _body.localScale;
+            _shadowScale = _shadow.localScale;
             _bodyRotation = _body.localRotation;
         }
         public int SpawnId { get; private set; }
@@ -30,7 +33,7 @@ namespace GameEconomy.Shards
         public bool Arrived { get; private set; }
         public Sprite Icon => _body.GetComponent<SpriteRenderer>().sprite;
 
-        public void Initialize(ShardId shard, Vector3 ground, ShardMotionSettings motion)
+        public void Initialize(ShardId shard, Vector3 ground, ShardMotionSettings motion, float shadowFloor)
         {
             SpawnId = ++_nextSpawnId;
             Arrived = false;
@@ -42,6 +45,7 @@ namespace GameEconomy.Shards
             Shard = shard;
             _motion = motion;
             _ground = ground;
+            _shadowHeight = shadowFloor + motion.GroundOffset;
             _phase = Random.value * Mathf.PI * 2;
             _side = Random.value < 0.5f ? -1 : 1;
             _size = 1f + (3 - (int)shard.Grade) * 0.2f;
@@ -55,7 +59,8 @@ namespace GameEconomy.Shards
             _flightStart = ground + Vector3.up * motion.HoverHeight;
             _body.position = _flightStart;
             FaceCamera(0f);
-            _shadow.position = ground + Vector3.up * motion.GroundOffset;
+            _shadow.localScale = _shadowScale * _size;
+            MoveShadow(ground);
         }
 
         public void Advance(float delta, Vector3 target)
@@ -85,10 +90,13 @@ namespace GameEconomy.Shards
             }
             _body.position = position;
             FaceCamera(delta);
-            _shadow.position = new Vector3(position.x, _ground.y + _motion.GroundOffset, position.z);
-            float shadowSize = Mathf.Lerp(0.9f, 0.2f, normalized) * _size;
-            _shadow.localScale = new Vector3(shadowSize, shadowSize, 1);
+            MoveShadow(position);
             Arrived = normalized >= 1;
+        }
+
+        private void MoveShadow(Vector3 position)
+        {
+            _shadow.position = new Vector3(position.x, _shadowHeight, position.z);
         }
 
         private void FaceCamera(float delta)

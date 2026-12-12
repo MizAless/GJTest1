@@ -13,6 +13,7 @@ namespace GameEconomy.Shards
         private RunEconomyContext _run;
         private Transform _target;
         private Transform _groundSurface;
+        private Renderer _groundRenderer;
         private Guid _deduplicatedRun;
         public int PendingCount => _pending.Count;
 
@@ -26,7 +27,7 @@ namespace GameEconomy.Shards
             if (_run == run)
             {
                 _target = collectionTarget;
-                _groundSurface = groundSurface;
+                SetGroundSurface(groundSurface);
                 return;
             }
             Unbind();
@@ -42,9 +43,15 @@ namespace GameEconomy.Shards
             }
             _run = run;
             _target = collectionTarget;
-            _groundSurface = groundSurface;
+            SetGroundSurface(groundSurface);
             _run.EnemyDied += OnEnemyDied;
             _run.Ended += OnRunEnded;
+        }
+
+        private void SetGroundSurface(Transform surface)
+        {
+            _groundSurface = surface;
+            _groundRenderer = surface != null ? surface.GetComponent<Renderer>() : null;
         }
 
         private void OnEnemyDied(EnemyDeathInfo death)
@@ -57,6 +64,9 @@ namespace GameEconomy.Shards
             {
                 return;
             }
+            float groundHeight = _groundSurface != null ? _groundSurface.position.y : death.Position.y;
+            // Keep the entire flat silhouette clear of even the highest part of the ground mesh.
+            float shadowFloor = _groundRenderer != null ? Mathf.Max(groundHeight, _groundRenderer.bounds.max.y) : groundHeight;
             for (int index = 0; index < count; index++)
             {
                 ShardAppearance kind = _settings.RollKind();
@@ -66,12 +76,9 @@ namespace GameEconomy.Shards
                 }
                 Vector2 scatter = UnityEngine.Random.insideUnitCircle * _settings.ScatterRadius;
                 Vector3 ground = death.Position + new Vector3(scatter.x, 0, scatter.y);
-                if (_groundSurface != null)
-                {
-                    ground.y = _groundSurface.position.y;
-                }
+                ground.y = groundHeight;
                 ShardPickup pickup = GameplayPool.Spawn(kind.Prefab, transform.position, transform.rotation, transform);
-                pickup.Initialize(new ShardId(kind.Kind, grade), ground, _settings.Motion);
+                pickup.Initialize(new ShardId(kind.Kind, grade), ground, _settings.Motion, shadowFloor);
                 _pending.Add(pickup);
             }
         }

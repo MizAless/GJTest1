@@ -70,13 +70,13 @@ public static class ShardAssetsAuthoring
             mark.GetComponent<SpriteRenderer>().sprite = qualityMark;
             marks[index] = mark;
         }
-        GameObject shadow = new GameObject("Soft XZ shadow", typeof(SpriteRenderer));
+        GameObject shadow = new GameObject("Ground silhouette", typeof(SpriteRenderer));
         shadow.transform.SetParent(root.transform, false);
-        shadow.transform.localRotation = Quaternion.Euler(90, 0, 0);
+        shadow.transform.localRotation = Quaternion.Euler(90, 0, 20);
+        shadow.transform.localScale = new Vector3(1f, 0.6f, 1f);
         SpriteRenderer renderer = shadow.GetComponent<SpriteRenderer>();
-        renderer.sprite = ShadowSprite();
-        renderer.color = new Color(0.08f, 0.035f, 0.025f, 0.7f);
-        renderer.sortingOrder = 1;
+        renderer.sprite = crystal.sprite;
+        renderer.color = new Color(0f, 0f, 0f, 0.45f);
         SerializedObject serialized = new SerializedObject(pickup);
         serialized.FindProperty("_body").objectReferenceValue = body;
         serialized.FindProperty("_shadow").objectReferenceValue = shadow.transform;
@@ -90,31 +90,5 @@ public static class ShardAssetsAuthoring
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
         Object.DestroyImmediate(root);
         return prefab.GetComponent<ShardPickup>();
-    }
-
-    private static Sprite ShadowSprite()
-    {
-        string path = Art + "SoftShadow.asset";
-        Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
-        if (sprite != null)
-        {
-            return sprite;
-        }
-        const int size = 64;
-        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        texture.name = "Shard soft shadow";
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float distance = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f) / size, Vector2.one * 0.5f) * 2;
-                texture.SetPixel(x, y, new Color(1, 1, 1, Mathf.Pow(Mathf.Clamp01(1 - distance), 2)));
-            }
-        }
-        texture.Apply();
-        AssetDatabase.CreateAsset(texture, Art + "ShadowTexture.asset");
-        sprite = Sprite.Create(texture, new Rect(0, 0, size, size), Vector2.one * 0.5f, size);
-        AssetDatabase.CreateAsset(sprite, path);
-        return sprite;
     }
 }

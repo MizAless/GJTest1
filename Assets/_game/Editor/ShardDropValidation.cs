@@ -43,8 +43,12 @@ public static class ShardDropValidation
                 "Missing crystal, quality marks or ground shadow.");
             Require(kind.Prefab.GetComponentInChildren<MeshRenderer>(true) == null,
                 "Pickup still uses a crystal mesh.");
-            Require(FindCrystal(kind.Prefab).sortingLayerID == 0 && FindCrystal(kind.Prefab).sortingOrder == 0,
-                "Crystal overrides world sorting.");
+            Require(sprites.All(renderer => renderer.gameObject.layer == 0
+                && renderer.sortingLayerID == 0 && renderer.sortingOrder == 0),
+                "Pickup sprites must use default world sorting.");
+            SpriteRenderer shadow = kind.Prefab.transform.Find("Ground silhouette").GetComponent<SpriteRenderer>();
+            Require(shadow.sprite == kind.Prefab.Icon,
+                "Shadow does not use the ground silhouette of its shard.");
         }
         Require(_settings.Kinds.Select(kind => kind.Prefab.Icon).Distinct().Count() == 3,
             "Shard kinds must have distinct sprites.");
@@ -64,7 +68,7 @@ public static class ShardDropValidation
     private static SpriteRenderer FindCrystal(ShardPickup pickup)
     {
         return pickup.GetComponentsInChildren<SpriteRenderer>(true)
-            .Single(renderer => renderer.sprite == pickup.Icon);
+            .Single(renderer => renderer.sprite == pickup.Icon && renderer.gameObject.name != "Ground silhouette");
     }
 
     private static void ValidateRolls()
@@ -185,6 +189,7 @@ public static class ShardDropValidation
             }
             else if (_phase == 4)
             {
+                ValidateGroundShadows();
                 if (!_captured && Time.time - _time > 0.3f)
                 {
                     Capture();
@@ -246,6 +251,22 @@ public static class ShardDropValidation
     private static int Total()
     {
         return _scope.Inventory.GetShardSnapshot().Values.Sum();
+    }
+
+    private static void ValidateGroundShadows()
+    {
+        Renderer ground = StaticShooterStage.Instance.GroundSurface.GetComponent<Renderer>();
+        foreach (ShardPickup pickup in _service.GetComponentsInChildren<ShardPickup>())
+        {
+            Transform shadow = pickup.transform.Find("Ground silhouette");
+            Vector3 body = FindCrystal(pickup).transform.position;
+            Require(Mathf.Abs(shadow.position.x - body.x) < 0.001f
+                && Mathf.Abs(shadow.position.z - body.z) < 0.001f, "Shadow lost the shard's XZ position.");
+            // The render bounds include padding perpendicular to the actual sprite plane.
+            Require(shadow.position.y > ground.bounds.max.y
+                && Mathf.Approximately(Mathf.Abs(Vector3.Dot(shadow.forward, Vector3.up)), 1f),
+                "Shadow intersects the ground or is not horizontal.");
+        }
     }
 
     private static void Capture()
