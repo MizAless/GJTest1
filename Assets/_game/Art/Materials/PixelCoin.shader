@@ -14,6 +14,7 @@ Shader "Game/Pixel Coin"
         Tags { "Queue" = "Transparent" "RenderType" = "Transparent" "IgnoreProjector" = "True" }
         Cull Back
         ZWrite Off
+        Blend One OneMinusSrcAlpha
 
         Pass
         {
@@ -44,7 +45,7 @@ Shader "Game/Pixel Coin"
                 return output;
             }
 
-            fixed4 Frag(Varyings input) : SV_Target
+            fixed3 CoinColor(Varyings input)
             {
                 // Object-space cells stay attached to the metal during spins and pickups.
                 float pixels = round(_Pixels);
@@ -54,23 +55,23 @@ Shader "Game/Pixel Coin"
                 if (input.edge > 0.5)
                 {
                     float groove = frac(atan2(cell.y, cell.x) * (12.0 / UNITY_TWO_PI));
-                    return groove < 0.35 || diagonal < -0.22 ? _Copper : _Gold;
+                    return groove < 0.35 || diagonal < -0.22 ? _Copper.rgb : _Gold.rgb;
                 }
 
                 float radiusSquared = dot(cell, cell);
                 if (radiusSquared > 0.45 * 0.45)
                 {
-                    return _Outline;
+                    return _Outline.rgb;
                 }
                 if (radiusSquared > 0.34 * 0.34)
                 {
-                    return diagonal > -0.08 ? _Highlight : _Copper;
+                    return diagonal > -0.08 ? _Highlight.rgb : _Copper.rgb;
                 }
 
                 // Recessed rim and a four-point mint stamp.
                 if (radiusSquared > 0.29 * 0.29)
                 {
-                    return diagonal > 0.08 ? _Copper : _Gold;
+                    return diagonal > 0.08 ? _Copper.rgb : _Gold.rgb;
                 }
 
                 float2 stamp = abs(cell);
@@ -78,14 +79,18 @@ Shader "Game/Pixel Coin"
                 float shortAxis = min(stamp.x, stamp.y);
                 if (longAxis < 0.05)
                 {
-                    return _Highlight;
+                    return _Highlight.rgb;
                 }
                 if (longAxis + shortAxis * 2.5 < 0.18)
                 {
-                    return _Copper;
+                    return _Copper.rgb;
                 }
 
-                return diagonal > 0.23 ? _Highlight : _Gold;
+                return diagonal > 0.23 ? _Highlight.rgb : _Gold.rgb;
+            }
+            fixed4 Frag(Varyings input) : SV_Target
+            {
+                return fixed4(CoinColor(input), 1);
             }
             ENDCG
         }

@@ -70,9 +70,9 @@ Denomination affects visual diameter and shadow: value 1 = base, 2 = +15%,
 and capped at +85%, so every supported denomination remains larger than the previous one.
 This does not change scatter, collisions, flight timing or credited value.
 
-CoinVisual uses sortingOrder = 80 - round(current world Z), matching the nearby
-western props and enemies. It updates during hover and collection flight, so a
-farther stone cannot draw above a nearer coin while nearer props still occlude it.
+CoinVisual uses sortingOrder = 79 - round(current world Z), so enemy and prop
+silhouettes have priority within the same depth band. Sorting updates during
+hover and collection flight.
 
 
 ## Denominations and merging

@@ -6,7 +6,7 @@ namespace GameEconomy
     // Native geometry: an edged gold disc, not a physics object or combat target.
     public sealed class CoinVisual : MonoBehaviour
     {
-        private const int WorldSortingOrigin = 80;
+        private const int CoinSortingOrigin = 79;
         private const float SizeGrowthPerValueDoubling = 0.15f;
         private const float MaximumSizeGrowth = 0.85f;
         private static Mesh _mesh;
@@ -102,9 +102,9 @@ namespace GameEconomy
             {
                 transform.position = _ground + Vector3.up * (_height + Mathf.Sin(Time.time * 3 + _phase) * 0.07f);
             }
-            // Match the world-Z ordering already used by nearby props and enemies.
+            // Props and enemies use 80 minus rounded Z. Give their silhouettes priority at the same depth.
             // Use the current position so the coin also sorts correctly while flying home.
-            _renderer.sortingOrder = WorldSortingOrigin - Mathf.RoundToInt(transform.position.z);
+            _renderer.sortingOrder = CoinSortingOrigin - Mathf.RoundToInt(transform.position.z);
             _disc.rotation = Quaternion.Euler(0, _angle, 0);
             _shadow.transform.position = new Vector3(transform.position.x, _ground.y + 0.015f, transform.position.z);
             float altitude = transform.position.y - _ground.y;

@@ -106,6 +106,8 @@ public static class CoinSortingValidation
         Sprite sprite = Sprite.Create(pixels, new Rect(0, 0, 1, 1), Vector2.one * 0.5f, 1);
         SpriteRenderer prop = rockRoot.GetComponent<SpriteRenderer>();
         prop.sprite = sprite;
+        var group = rockRoot.AddComponent<UnityEngine.Rendering.SortingGroup>();
+        group.sortingOrder = 69;
         prop.sortingOrder = 69; // Western props at z=11 use 80-round(z).
         prop.transform.position = new Vector3(0, 0.55f, 11);
         prop.transform.localScale = Vector3.one * 1.6f;
@@ -117,6 +119,8 @@ public static class CoinSortingValidation
             Color behind = RenderCoinAt(coin, camera, texture, 12);
             Require(behind.g > 0.7f && behind.r < 0.2f, "Coin incorrectly draws above a nearer prop.");
             SaveFixture(texture, "coin-behind");
+            Color sameDepth = RenderCoinAt(coin, camera, texture, 11.1f);
+            Require(sameDepth.g > 0.7f && sameDepth.r < 0.2f, "Grouped sprite did not hide the coin in the same sorting bucket.");
             Color flying = RenderCoinAt(coin, camera, texture, 8);
             Require(flying.r > 0.7f, "Flying coin did not update its sorting order.");
         }
