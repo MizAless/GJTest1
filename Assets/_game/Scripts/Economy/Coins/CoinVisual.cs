@@ -123,29 +123,32 @@ namespace GameEconomy
             var colors = new List<Color>();
             var triangles = new List<int>();
             const int segments = 16;
-            Color gold = new Color(1, 0.63f, 0.06f);
-            Color shine = new Color(1, 0.94f, 0.43f);
-            for (int side = -1; side <= 1; side += 2)
+            Vector3 depth = Vector3.forward * 0.055f;
+            for (int index = 0; index < segments; index++)
             {
-                for (int index = 0; index < segments; index++)
-                {
-                    float angle = index * Mathf.PI * 2 / segments;
-                    float nextAngle = (index + 1) * Mathf.PI * 2 / segments;
-                    Vector3 edge = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0) * 0.5f;
-                    Vector3 next = new Vector3(Mathf.Cos(nextAngle), Mathf.Sin(nextAngle), 0) * 0.5f;
-                    Vector3 depth = Vector3.forward * side * 0.055f;
-                    AddTriangle(vertices, colors, triangles, depth, edge * 0.74f + depth, next * 0.74f + depth, gold);
-                    AddTriangle(vertices, colors, triangles, edge * 0.74f + depth, edge + depth, next + depth, shine);
-                    AddTriangle(vertices, colors, triangles, edge * 0.74f + depth, next + depth, next * 0.74f + depth, shine);
-                    AddTriangle(vertices, colors, triangles, edge + depth, edge - depth, next + depth, gold * 0.7f);
-                }
+                float angle = index * Mathf.PI * 2 / segments;
+                float nextAngle = (index + 1) * Mathf.PI * 2 / segments;
+                Vector3 edge = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0) * 0.5f;
+                Vector3 next = new Vector3(Mathf.Cos(nextAngle), Mathf.Sin(nextAngle), 0) * 0.5f;
+
+                // Red vertex channel distinguishes the rim from the two faces.
+                AddTriangle(vertices, colors, triangles, depth, edge + depth, next + depth, Color.black);
+                AddTriangle(vertices, colors, triangles, -depth, next - depth, edge - depth, Color.black);
+                AddTriangle(vertices, colors, triangles, edge + depth, edge - depth, next + depth, Color.white);
+                AddTriangle(vertices, colors, triangles, edge - depth, next - depth, next + depth, Color.white);
             }
             _mesh = new Mesh { name = "Faceted gold coin" };
             _mesh.SetVertices(vertices);
+            var faceCoordinates = new List<Vector2>(vertices.Count);
+            foreach (Vector3 vertex in vertices)
+            {
+                faceCoordinates.Add(new Vector2(vertex.x, vertex.y));
+            }
+            _mesh.SetUVs(0, faceCoordinates);
             _mesh.SetColors(colors);
             _mesh.SetTriangles(triangles, 0);
             _mesh.RecalculateBounds();
-            _material = new Material(Shader.Find("Sprites/Default")) { name = "Coin vertex gold" };
+            _material = Resources.Load<Material>("Economy/PixelCoin");
         }
 
         private static void AddTriangle(List<Vector3> vertices, List<Color> colors, List<int> triangles,
