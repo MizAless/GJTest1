@@ -13,6 +13,7 @@ namespace GameEconomy.Shards
         [Min(0)] public float ArcHeight = 2.5f;
         [Min(0)] public float ArcSide = 1.2f;
         public AnimationCurve FlightProgress = AnimationCurve.EaseInOut(0, 0, 1, 1);
+        [Tooltip("Phase speed of the camera-facing sway, in degrees per second.")]
         [Min(0)] public float SpinDegrees = 70;
         [Min(0.01f)] public float GroundOffset = 0.025f;
     }

@@ -38,8 +38,16 @@ public static class ShardDropValidation
         {
             Require(kind.Prefab.GetComponentsInChildren<Collider>(true).Length == 0, "Pickup may intercept shots");
             Require(kind.Prefab.GetComponentsInChildren<Collider2D>(true).Length == 0, "Pickup may intercept 2D aim");
-            Require(kind.Prefab.GetComponentsInChildren<SpriteRenderer>(true).Length == 1, "Ground shadow missing");
+            SpriteRenderer[] sprites = kind.Prefab.GetComponentsInChildren<SpriteRenderer>(true);
+            Require(sprites.Length == 5 && sprites.All(renderer => renderer.sprite != null),
+                "Missing crystal, quality marks or ground shadow.");
+            Require(kind.Prefab.GetComponentInChildren<MeshRenderer>(true) == null,
+                "Pickup still uses a crystal mesh.");
+            Require(FindCrystal(kind.Prefab).sortingLayerID == 0 && FindCrystal(kind.Prefab).sortingOrder == 0,
+                "Crystal overrides world sorting.");
         }
+        Require(_settings.Kinds.Select(kind => kind.Prefab.Icon).Distinct().Count() == 3,
+            "Shard kinds must have distinct sprites.");
         ValidateRolls();
         Object.DestroyImmediate(_settings);
         _settings = null;
@@ -51,6 +59,12 @@ public static class ShardDropValidation
         _started = EditorApplication.timeSinceStartup;
         EditorApplication.update += Tick;
         EditorApplication.isPlaying = true;
+    }
+
+    private static SpriteRenderer FindCrystal(ShardPickup pickup)
+    {
+        return pickup.GetComponentsInChildren<SpriteRenderer>(true)
+            .Single(renderer => renderer.sprite == pickup.Icon);
     }
 
     private static void ValidateRolls()
@@ -109,6 +123,8 @@ public static class ShardDropValidation
                 _settings = Object.Instantiate(Resources.Load<ShardDropSettings>(ShardDropSettings.ResourcePath));
                 ValidateRolls();
                 director.StopAllCoroutines();
+                // Use only the service with the deterministic drop rules below.
+                ((ShardDropService)director.Shards).gameObject.SetActive(false);
                 _scope = director.Economy;
                 _scope.EnemyDied += death => _lastDeath = death;
                 GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_game/Prefabs/Shards/ShardDropService.prefab");
@@ -132,14 +148,14 @@ public static class ShardDropValidation
             else if (_phase == 1 && Time.time - _time > 0.25f)
             {
                 Require(Total() == 0, "Levitation should precede collection");
-                _pausedPosition = _service.GetComponentInChildren<ShardPickup>().GetComponentInChildren<MeshRenderer>().transform.position;
+                _pausedPosition = FindCrystal(_service.GetComponentInChildren<ShardPickup>()).transform.position;
                 Time.timeScale = 0;
                 _time = Time.realtimeSinceStartup;
                 _phase = 2;
             }
             else if (_phase == 2 && Time.realtimeSinceStartup - _time > 0.25f)
             {
-                Vector3 now = _service.GetComponentInChildren<ShardPickup>().GetComponentInChildren<MeshRenderer>().transform.position;
+                Vector3 now = FindCrystal(_service.GetComponentInChildren<ShardPickup>()).transform.position;
                 Require(Vector3.Distance(now, _pausedPosition) < 0.001f && Total() == 0, "Pause must freeze flight and credit");
                 Time.timeScale = 1;
                 _phase = 3;

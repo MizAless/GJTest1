@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using GameEconomy;
 using GameEconomy.Shards;
 using UnityEditor;
@@ -26,9 +25,9 @@ public static class ShardAssetsAuthoring
             drops.Motion = motion;
             drops.Kinds = new[]
             {
-                new ShardAppearance { Kind = ShardKind.Chaos, Prefab = BuildPickup(ShardKind.Chaos, new Color(0.85f, 0.25f, 1)) },
-                new ShardAppearance { Kind = ShardKind.Ice, Prefab = BuildPickup(ShardKind.Ice, new Color(0.2f, 0.8f, 1)) },
-                new ShardAppearance { Kind = ShardKind.Lava, Prefab = BuildPickup(ShardKind.Lava, new Color(1, 0.38f, 0.08f)) }
+                new ShardAppearance { Kind = ShardKind.Chaos, Prefab = BuildPickup(ShardKind.Chaos) },
+                new ShardAppearance { Kind = ShardKind.Ice, Prefab = BuildPickup(ShardKind.Ice) },
+                new ShardAppearance { Kind = ShardKind.Lava, Prefab = BuildPickup(ShardKind.Lava) }
             };
             AssetDatabase.CreateAsset(drops, Settings + "ShardDrops.asset");
         }
@@ -46,7 +45,7 @@ public static class ShardAssetsAuthoring
         Debug.Log("SHARD_ASSETS_BUILT");
     }
 
-    private static ShardPickup BuildPickup(ShardKind kind, Color color)
+    private static ShardPickup BuildPickup(ShardKind kind)
     {
         string path = Prefabs + kind + "Shard.prefab";
         GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -58,35 +57,18 @@ public static class ShardAssetsAuthoring
         ShardPickup pickup = root.AddComponent<ShardPickup>();
         Transform body = new GameObject("Crystal and quality marks").transform;
         body.SetParent(root.transform, false);
-        Material[] facets =
-        {
-            Material(kind + " dark", color * 0.45f),
-            Material(kind + " bright", color),
-            Material(kind + " highlight", Color.Lerp(color, Color.white, 0.65f))
-        };
-        if (kind == ShardKind.Ice)
-        {
-            Crystal(body, "Tall spear", new Vector3(0, 0, 0), new Vector3(0.23f, 0.65f, 0.22f), facets);
-            Crystal(body, "Side spear", new Vector3(0.24f, -0.1f, 0), new Vector3(0.13f, 0.38f, 0.16f), facets);
-        }
-        else if (kind == ShardKind.Chaos)
-        {
-            Crystal(body, "Split left", new Vector3(-0.18f, 0.08f, 0), new Vector3(0.24f, 0.42f, 0.25f), facets);
-            Crystal(body, "Split right", new Vector3(0.19f, -0.05f, 0.03f), new Vector3(0.25f, 0.36f, 0.25f), facets);
-        }
-        else
-        {
-            Crystal(body, "Broad coal", Vector3.zero, new Vector3(0.45f, 0.29f, 0.37f), facets);
-            Crystal(body, "Hot fracture", new Vector3(0.18f, 0.16f, 0), new Vector3(0.18f, 0.24f, 0.2f), facets);
-        }
-        Material white = Material("Quality ivory", new Color(1, 0.92f, 0.65f));
+        SpriteRenderer crystal = body.gameObject.AddComponent<SpriteRenderer>();
+        crystal.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(Art + kind + "Shard.png");
+        Sprite qualityMark = AssetDatabase.LoadAssetAtPath<Sprite>(Art + "QualityMark.png");
+        float markHeight = crystal.sprite.bounds.extents.y + 0.15f;
         GameObject[] marks = new GameObject[3];
         for (int index = 0; index < marks.Length; index++)
         {
-            Transform mark = Crystal(body, "Quality notch " + (index + 1),
-                new Vector3((index - 1) * 0.2f, 0.88f, 0), Vector3.one * 0.08f,
-                new[] { white, white, white });
-            marks[index] = mark.gameObject;
+            var mark = new GameObject("Quality notch " + (index + 1), typeof(SpriteRenderer));
+            mark.transform.SetParent(body, false);
+            mark.transform.localPosition = new Vector3(index * 0.18f - 0.18f, markHeight, 0);
+            mark.GetComponent<SpriteRenderer>().sprite = qualityMark;
+            marks[index] = mark;
         }
         GameObject shadow = new GameObject("Soft XZ shadow", typeof(SpriteRenderer));
         shadow.transform.SetParent(root.transform, false);
@@ -108,56 +90,6 @@ public static class ShardAssetsAuthoring
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
         Object.DestroyImmediate(root);
         return prefab.GetComponent<ShardPickup>();
-    }
-
-    private static Transform Crystal(Transform parent, string name, Vector3 position, Vector3 scale, Material[] materials)
-    {
-        GameObject root = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
-        root.transform.SetParent(parent, false);
-        root.transform.localPosition = position;
-        root.transform.localScale = scale;
-        string path = Art + "FacetedCrystal.asset";
-        Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-        if (mesh == null)
-        {
-            mesh = new Mesh { name = "Faceted octahedron" };
-            Vector3[] points = { Vector3.up, Vector3.down, Vector3.right, Vector3.forward, Vector3.left, Vector3.back };
-            int[] indices = { 0, 3, 2, 0, 4, 3, 0, 5, 4, 0, 2, 5, 1, 2, 3, 1, 3, 4, 1, 4, 5, 1, 5, 2 };
-            List<Vector3> vertices = new List<Vector3>();
-            List<int>[] triangles = { new List<int>(), new List<int>(), new List<int>() };
-            for (int index = 0; index < indices.Length; index++)
-            {
-                vertices.Add(points[indices[index]]);
-                triangles[(index / 3) % 3].Add(index);
-            }
-            mesh.SetVertices(vertices);
-            mesh.subMeshCount = 3;
-            for (int index = 0; index < 3; index++)
-            {
-                mesh.SetTriangles(triangles[index], index);
-            }
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            AssetDatabase.CreateAsset(mesh, path);
-        }
-        root.GetComponent<MeshFilter>().sharedMesh = mesh;
-        MeshRenderer renderer = root.GetComponent<MeshRenderer>();
-        renderer.sharedMaterials = materials;
-        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        renderer.receiveShadows = false;
-        return root.transform;
-    }
-
-    private static Material Material(string name, Color color)
-    {
-        string path = Art + name + ".mat";
-        Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
-        if (material == null)
-        {
-            material = new Material(Shader.Find("Unlit/Color")) { name = name, color = color };
-            AssetDatabase.CreateAsset(material, path);
-        }
-        return material;
     }
 
     private static Sprite ShadowSprite()

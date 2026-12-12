@@ -37,6 +37,19 @@ namespace GameEconomy.Shards
         public Vector3 GradeWeights = new Vector3(5, 25, 70);
         [Range(0, 1)] public float ScatterRadius = 0.35f;
 
+        public Sprite GetIcon(ShardKind kind)
+        {
+            foreach (ShardAppearance appearance in Kinds)
+            {
+                if (appearance.Kind == kind && appearance.Prefab != null)
+                {
+                    return appearance.Prefab.Icon;
+                }
+            }
+
+            return null;
+        }
+
         public bool TryRoll(EnemyKind enemy, out int count)
         {
             count = 0;
