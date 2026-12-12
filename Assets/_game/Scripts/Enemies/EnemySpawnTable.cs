@@ -16,6 +16,13 @@ public sealed class EnemySpawnRule
 public sealed class EnemySpawnTable : ScriptableObject
 {
     public const string ResourcePath = "Enemies/EnemySpawnTable";
+    [SerializeField] private GameObject[] _fastEncounterPrefabs = Array.Empty<GameObject>();
+
+    public GameObject FastEncounterPrefab(int member)
+    {
+        return _fastEncounterPrefabs.Length == 0 ? null : _fastEncounterPrefabs[member % _fastEncounterPrefabs.Length];
+    }
+
     public EnemySpawnRule[] Rules = Array.Empty<EnemySpawnRule>();
 
     public GameObject Resolve(int wave, int group, int member, int health)

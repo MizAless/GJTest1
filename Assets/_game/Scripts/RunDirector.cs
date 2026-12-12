@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 
 public enum RunPhase
 {
-    Starting, Combat, ResolvingShots, CollectingLoot, Intermission, Victory, Defeat, Restarting
+    Starting, Combat, ResolvingShots, CollectingLoot, Intermission, Victory, Defeat, Restarting, Overworld
 }
 
 public class RunDirector : MonoBehaviour
@@ -24,6 +24,9 @@ public class RunDirector : MonoBehaviour
     private int _skippedCoinValue;
     private WaveSettings.IntermissionStage[] _intermissionStages = Array.Empty<WaveSettings.IntermissionStage>();
     private int _intermissionIndex;
+    private OverworldRoute.Node _routeNode;
+
+    public bool UsesOverworld => StaticShooterStage.Instance != null;
 
     public static RunDirector Instance { get; private set; }
     public RunEconomyContext Economy { get; private set; }
@@ -80,21 +83,98 @@ public class RunDirector : MonoBehaviour
         _ui.Initialize(this);
         RunEconomyContext scope = Economy;
 
-        for (int wave = 1; wave <= GameScript.WaveCount; wave++)
+        if (UsesOverworld)
         {
-            yield return PlayWave(wave);
+            yield return PlayOverworld(scope);
+        }
+        else
+        {
+            yield return PlayLegacyRun(scope);
+        }
+
+        if (!IsCurrentRun(scope))
+        {
+            yield break;
+        }
+
+        SetPhase(RunPhase.Victory);
+        GameAudio.SilenceCombat();
+        GameAudio.Play(SoundCue.GameWin);
+        Time.timeScale = 0;
+        _ui.ShowVictory();
+    }
+
+    private IEnumerator PlayOverworld(RunEconomyContext scope)
+    {
+        var route = new OverworldRoute(Guid.NewGuid().GetHashCode());
+        _ui.InitializeOverworld(route);
+        IReadOnlyCollection<OverworldRoute.Node> available = new[] { route.First };
+        while (available.Count > 0 && IsCurrentRun(scope))
+        {
+            Time.timeScale = 0;
+            SetPhase(RunPhase.Overworld);
+            yield return _ui.SelectRouteNode(available);
             if (!IsCurrentRun(scope))
             {
                 yield break;
             }
-            if (_skipWaveRequested)
+
+            _routeNode = _ui.SelectedRouteNode;
+            switch (_routeNode.Activity)
             {
-                FinishSkippedWave();
+                case RouteActivity.Rewards:
+                    yield return PlayRouteStage(WaveSettings.IntermissionStage.Rewards);
+                    break;
+                case RouteActivity.Shop:
+                    yield return PlayRouteStage(WaveSettings.IntermissionStage.Shop);
+                    break;
+                case RouteActivity.Craft:
+                    yield return PlayRouteStage(WaveSettings.IntermissionStage.Craft);
+                    break;
+                default:
+                    yield return ResolveEncounter(scope, _routeNode.Wave);
+                    if (IsCurrentRun(scope) && _routeNode.Activity != RouteActivity.Boss)
+                    {
+                        GameAudio.Play(SoundCue.WaveWin);
+                    }
+                    break;
             }
-            else
-            {
-                yield return CollectWaveLoot();
-            }
+            available = _routeNode.Next;
+        }
+    }
+
+    private IEnumerator PlayRouteStage(WaveSettings.IntermissionStage stage)
+    {
+        _intermissionStages = new[] { stage };
+        _intermissionIndex = 0;
+        PrepareIntermissionStage();
+        SetPhase(RunPhase.Intermission);
+        _ui.ShowReward();
+        yield return new WaitUntil(() => !AwaitingReward);
+    }
+
+    private IEnumerator ResolveEncounter(RunEconomyContext scope, int wave)
+    {
+        yield return PlayWave(wave);
+        if (!IsCurrentRun(scope))
+        {
+            yield break;
+        }
+        if (_skipWaveRequested)
+        {
+            FinishSkippedWave();
+        }
+        else
+        {
+            yield return CollectWaveLoot();
+        }
+    }
+
+    private IEnumerator PlayLegacyRun(RunEconomyContext scope)
+    {
+        for (int wave = 1; wave <= GameScript.WaveCount; wave++)
+        {
+            yield return ResolveEncounter(scope, wave);
             if (!IsCurrentRun(scope))
             {
                 yield break;
@@ -119,11 +199,6 @@ public class RunDirector : MonoBehaviour
                 }
             }
         }
-        SetPhase(RunPhase.Victory);
-        GameAudio.SilenceCombat();
-        GameAudio.Play(SoundCue.GameWin);
-        Time.timeScale = 0;
-        _ui.ShowVictory();
     }
 
     private void InitializeGameplay()
@@ -202,7 +277,8 @@ public class RunDirector : MonoBehaviour
         _skippedCoinValue = 0;
         Round = wave;
         RewardsComplete = false;
-        int[][] groups = GameScript.Round(wave);
+        RouteActivity activity = _routeNode?.Activity ?? RouteActivity.Battle;
+        int[][] groups = EncounterGroups(wave, activity, _routeNode?.OptionalBattle == true);
         PackCount = groups.Length;
         Time.timeScale = 1;
         Drum.Rebuild();
@@ -210,11 +286,12 @@ public class RunDirector : MonoBehaviour
         for (int group = 0; group < groups.Length; group++)
         {
             Pack = group + 1;
-            _ui.Note($"Волна {Round} · группа {Pack} / {PackCount}");
+            _ui.Note($"Р’РѕР»РЅР° {Round} В· РіСЂСѓРїРїР° {Pack} / {PackCount}");
             float nextGroupTime = Time.time + GameScript.GroupCooldown(wave, group);
             var members = new List<EnemyLife>();
             yield return _spawner.SpawnPack(groups[group], members, reduceOrdinary: GameScript.Settings.ReduceOrdinaryEnemies,
-                skipRequested: () => _skipWaveRequested, onSkippedMember: health => CountSkippedEnemy(health));
+                skipRequested: () => _skipWaveRequested, onSkippedMember: health => CountSkippedEnemy(health),
+                fastEncounter: activity == RouteActivity.FastBattle);
             if (!_skipWaveRequested && group < groups.Length - 1)
             {
                 yield return WaitForNextGroup(members, nextGroupTime);
@@ -234,11 +311,39 @@ public class RunDirector : MonoBehaviour
         yield return new WaitForSeconds(_services.PostCombatDelay);
     }
 
+    private static int[][] EncounterGroups(int wave, RouteActivity activity, bool optional)
+    {
+        if (optional)
+        {
+            return activity == RouteActivity.EliteBattle
+                ? new[] { new[] { 30, 50, 80 }, new[] { 30, 50, 80 } }
+                : new[] { new[] { 30, 30, 50, 30 }, new[] { 30, 30, 50, 30 } };
+        }
+
+        int[][] groups = GameScript.Round(wave);
+        if (activity != RouteActivity.EliteBattle)
+        {
+            return groups;
+        }
+
+        for (int index = 0; index < groups.Length; index += 2)
+        {
+            int ordinary = Array.IndexOf(groups[index], 30);
+            if (ordinary >= 0)
+            {
+                var eliteGroup = (int[])groups[index].Clone();
+                eliteGroup[ordinary] = 80;
+                groups[index] = eliteGroup;
+            }
+        }
+        return groups;
+    }
+
     private IEnumerator CollectWaveLoot()
     {
         SetPhase(RunPhase.CollectingLoot);
         Time.timeScale = 1;
-        _ui.Note("Собираем добычу");
+        _ui.Note("РЎРѕР±РёСЂР°РµРј РґРѕР±С‹С‡Сѓ");
         RunEconomyContext scope = Economy;
         yield return Shards.CollectAll();
         if (!IsCurrentRun(scope))
@@ -336,7 +441,10 @@ public class RunDirector : MonoBehaviour
 
         _ui.HideReward();
         SetPhase(RunPhase.Starting);
-        Time.timeScale = 1;
+        if (!UsesOverworld)
+        {
+            Time.timeScale = 1;
+        }
         return true;
     }
 

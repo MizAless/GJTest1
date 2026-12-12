@@ -291,6 +291,10 @@ public class BandolierUpgradeScreen : MonoBehaviour
         {
             nextLabel.text = "Завершить забег";
         }
+        if (_run.UsesOverworld)
+        {
+            nextLabel.text = "На карту";
+        }
         RefreshInstructions();
         RefreshConfirmation();
     }

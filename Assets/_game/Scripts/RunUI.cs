@@ -17,6 +17,25 @@ public class RunUI : MonoBehaviour
     private Text _heroHealth;
     private Text _coins;
     private BandolierUpgradeScreen _upgradeScreen;
+    private OverworldMapView _overworld;
+    internal OverworldRoute.Node SelectedRouteNode => _overworld.Selection;
+
+    internal void InitializeOverworld(OverworldRoute route)
+    {
+        _overworld = new OverworldMapView(_canvas, route);
+    }
+
+    internal IEnumerator SelectRouteNode(IReadOnlyCollection<OverworldRoute.Node> available)
+    {
+        TooltipPresenter.For(_canvas).HideAll();
+        _cartridgeHud.gameObject.SetActive(false);
+        StaticShooterStage.Instance?.SetArenaCovered(true);
+        string inventory = $"Здоровье {_run.PlayerHealth.Health:0} / {_run.PlayerHealth.MaximumHealth:0}   ·   Монеты {_run.Economy.Inventory.Coins}";
+        yield return _overworld.Select(available, inventory);
+        StaticShooterStage.Instance?.SetArenaCovered(false);
+        _cartridgeHud.gameObject.SetActive(true);
+    }
+
     public BandolierUpgradeScreen UpgradeScreen => _upgradeScreen;
     private readonly Dictionary<Enemy, Text> _labels = new Dictionary<Enemy, Text>();
     private readonly List<Enemy> _expiredLabels = new List<Enemy>();
@@ -109,6 +128,7 @@ public class RunUI : MonoBehaviour
     }
     public void ShowDefeat()
     {
+        _overworld?.Hide();
         _upgradeScreen.Close();
         StaticShooterStage.Instance?.SetArenaCovered(false);
         TooltipPresenter.For(_canvas).HideAll();

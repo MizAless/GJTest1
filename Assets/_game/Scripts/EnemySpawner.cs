@@ -21,7 +21,7 @@ public class EnemySpawner : MonoBehaviour
     private EnemySpawnTable _spawnTable;
     public bool IsSpawning { get; private set; }
     public IEnumerator SpawnPack(int[] health, List<EnemyLife> members = null, bool reduceOrdinary = false,
-        System.Func<bool> skipRequested = null, System.Action<int> onSkippedMember = null)
+        System.Func<bool> skipRequested = null, System.Action<int> onSkippedMember = null, bool fastEncounter = false)
     {
         if (IsSpawning)
         {
@@ -47,7 +47,7 @@ public class EnemySpawner : MonoBehaviour
         int laneRotation = _spawnedGroups % LaneCount;
         _spawnedGroups++;
         bool canUseRoadSpawn = StaticShooterStage.Instance != null && _spawnedGroups > 1;
-        int[] selected = SelectMembers(health, reduceOrdinary, out Enemy[] prefabs);
+        int[] selected = SelectMembers(health, reduceOrdinary, fastEncounter, out Enemy[] prefabs);
         float baseAngle = Random.value * 360f;
         int rows = Mathf.CeilToInt((float)health.Length / columns);
         float frontRadius = Mathf.Max(3f, _spawnRadius - (rows - 1) * RowSpacing);
@@ -136,13 +136,13 @@ public class EnemySpawner : MonoBehaviour
         return false;
     }
 
-    private int[] SelectMembers(int[] health, bool reduceOrdinary, out Enemy[] prefabs)
+    private int[] SelectMembers(int[] health, bool reduceOrdinary, bool fastEncounter, out Enemy[] prefabs)
     {
         prefabs = new Enemy[health.Length];
         List<int> selected = new List<int>(health.Length);
         for (int index = 0; index < health.Length; index++)
         {
-            Enemy prefab = ResolveEnemyPrefab(index, health[index]);
+            Enemy prefab = ResolveEnemyPrefab(index, health[index], fastEncounter);
             prefabs[index] = prefab;
 
             // Resolve special enemies using the original group slots before thinning.
@@ -160,7 +160,7 @@ public class EnemySpawner : MonoBehaviour
         return selected.ToArray();
     }
 
-    private Enemy ResolveEnemyPrefab(int member, int health)
+    private Enemy ResolveEnemyPrefab(int member, int health, bool fastEncounter)
     {
         RunDirector run = RunDirector.Instance;
         if (StaticShooterStage.Instance == null || run == null)
@@ -171,7 +171,13 @@ public class EnemySpawner : MonoBehaviour
         {
             _spawnTable = Resources.Load<EnemySpawnTable>(EnemySpawnTable.ResourcePath);
         }
-        GameObject candidate = _spawnTable != null ? _spawnTable.Resolve(run.Round, run.Pack, member, health) : null;
+        GameObject candidate = null;
+        if (_spawnTable != null)
+        {
+            candidate = fastEncounter && health == OrdinaryHealth && member % 3 != 2
+                ? _spawnTable.FastEncounterPrefab(member)
+                : _spawnTable.Resolve(run.Round, run.Pack, member, health);
+        }
         if (candidate != null && candidate.TryGetComponent(out Enemy enemy))
         {
             return enemy;
