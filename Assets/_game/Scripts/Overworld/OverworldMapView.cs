@@ -7,6 +7,8 @@ internal sealed class OverworldMapView
 {
     private static readonly Color Ink = new Color32(32, 19, 25, 255);
     private static readonly Color Gold = new Color32(255, 213, 139, 255);
+    private static readonly Color TrailIvory = new Color32(255, 239, 211, 255);
+    private static readonly Color TrailGold = new Color32(255, 197, 78, 255);
     private static readonly Color Locked = new Color32(131, 109, 105, 255);
     private readonly RectTransform _cover;
     private readonly RectTransform _map;
@@ -79,7 +81,7 @@ internal sealed class OverworldMapView
         }
         foreach (KeyValuePair<OverworldRoute.Node, List<Image>> entry in _outgoing)
         {
-            Color color = entry.Key == _lastStop ? Gold : new Color32(133, 87, 67, 255);
+            Color color = entry.Key == _lastStop ? TrailGold : TrailIvory;
             foreach (Image dash in entry.Value)
             {
                 dash.color = color;
@@ -146,9 +148,14 @@ internal sealed class OverworldMapView
             float rotation = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
             for (float distance = 25; distance < delta.magnitude - 23; distance += 14)
             {
-                RectTransform position = Rect(_map, "Trail dash", start + direction * distance, new Vector2(8, 3));
+                RectTransform position = Rect(_map, "Trail dash outline", start + direction * distance, new Vector2(12, 8));
                 position.localRotation = Quaternion.Euler(0, 0, rotation);
-                Image dash = position.gameObject.AddComponent<Image>();
+                Image outline = position.gameObject.AddComponent<Image>();
+                outline.color = Ink;
+                outline.raycastTarget = false;
+
+                RectTransform fill = Rect(position, "Trail dash", Vector2.zero, new Vector2(8, 4));
+                Image dash = fill.gameObject.AddComponent<Image>();
                 dash.raycastTarget = false;
                 dashes.Add(dash);
             }
