@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using GameEconomy;
+using GameEconomy.Shards;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -30,8 +31,10 @@ public sealed class CraftingPage : MonoBehaviour
         _run = run;
         _selection = selection;
         _crafting = run.Crafting;
+        var shardArt = Resources.Load<ShardDropSettings>(ShardDropSettings.ResourcePath);
         for (int kind = 0; kind < 3; kind++)
         {
+            Sprite icon = shardArt.GetIcon((ShardKind)kind);
             for (int grade = 1; grade <= 3; grade++)
             {
                 var shard = new ShardId((ShardKind)kind, (ShardGrade)grade);
@@ -39,6 +42,12 @@ public sealed class CraftingPage : MonoBehaviour
                 float top = 1 - (grade - 1) * 0.15f;
                 Button button = IntermissionWidgets.Button(transform, "Craft shard " + shard.Kind + " " + shard.Grade,
                     new Vector2(left, top - 0.135f), new Vector2(left + 0.315f, top), "", () => SelectShard(shard));
+                Image image = IntermissionWidgets.Rect(button.transform, "Shard icon",
+                    new Vector2(0.055f, 0.12f), new Vector2(0.33f, 0.88f)).gameObject.AddComponent<Image>();
+                image.sprite = icon;
+                image.preserveAspect = true;
+                image.raycastTarget = false;
+                button.GetComponentInChildren<Text>().rectTransform.anchorMin = new Vector2(0.34f, 0.04f);
                 button.gameObject.AddComponent<TooltipTrigger>().Bind(() => ShardTooltip(shard));
                 _shards.Add(shard, button);
             }

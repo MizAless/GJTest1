@@ -17,6 +17,8 @@ namespace GameEconomy.Shards
         private float _size;
         private Vector3 _bodyScale;
         private Quaternion _bodyRotation;
+        private Transform _view;
+        private float _swayPhase;
 
         private void Awake()
         {
@@ -26,12 +28,16 @@ namespace GameEconomy.Shards
         public int SpawnId { get; private set; }
         public ShardId Shard { get; private set; }
         public bool Arrived { get; private set; }
+        public Sprite Icon => _body.GetComponent<SpriteRenderer>().sprite;
 
         public void Initialize(ShardId shard, Vector3 ground, ShardMotionSettings motion)
         {
             SpawnId = ++_nextSpawnId;
             Arrived = false;
             _age = 0f;
+            Camera camera = Camera.main;
+            _view = camera != null ? camera.transform : null;
+            _swayPhase = 0f;
             _body.localRotation = _bodyRotation;
             Shard = shard;
             _motion = motion;
@@ -48,6 +54,7 @@ namespace GameEconomy.Shards
             transform.position = ground;
             _flightStart = ground + Vector3.up * motion.HoverHeight;
             _body.position = _flightStart;
+            FaceCamera(0f);
             _shadow.position = ground + Vector3.up * motion.GroundOffset;
         }
 
@@ -77,11 +84,24 @@ namespace GameEconomy.Shards
                 position = Vector3.Lerp(_flightStart, target, progress) + arc * Mathf.Sin(progress * Mathf.PI);
             }
             _body.position = position;
-            _body.Rotate(Vector3.up, _motion.SpinDegrees * delta, Space.World);
+            FaceCamera(delta);
             _shadow.position = new Vector3(position.x, _ground.y + _motion.GroundOffset, position.z);
             float shadowSize = Mathf.Lerp(0.9f, 0.2f, normalized) * _size;
             _shadow.localScale = new Vector3(shadowSize, shadowSize, 1);
             Arrived = normalized >= 1;
+        }
+
+        private void FaceCamera(float delta)
+        {
+            if (_view == null)
+            {
+                return;
+            }
+
+            // Roll in the image plane so the shard keeps its silhouette throughout flight.
+            _swayPhase += _motion.SpinDegrees * Mathf.Deg2Rad * delta;
+            float roll = Mathf.Sin(_swayPhase) * 12f;
+            _body.rotation = _view.rotation * Quaternion.Euler(0, 0, roll);
         }
     }
 }
