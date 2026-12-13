@@ -22,9 +22,9 @@ internal sealed class RewardChestView : MonoBehaviour
         }
     }
 
-    public void Draw(float elapsed, float height, float width)
+    public void Draw(float elapsed, float height, float width, bool empty)
     {
-        float open = Mathf.Clamp01((elapsed - 0.09f) / 0.27f);
+        float open = empty ? 1f : Mathf.Clamp01((elapsed - 0.09f) / 0.27f);
         float swing = Mathf.SmoothStep(0f, 1f, open) + Mathf.Sin(open * Mathf.PI) * 0.13f;
         float chestWidth = Mathf.Min(height * 0.33f, width * 0.43f);
         float light = Mathf.SmoothStep(0, 1, open);
@@ -47,8 +47,8 @@ internal sealed class RewardChestView : MonoBehaviour
 
         _light.rectTransform.sizeDelta = new Vector2(chestWidth * 1.8f, height * 0.38f);
         _light.rectTransform.anchoredPosition = Vector2.up * height * 0.037f;
-        _light.color = new Color(1f, 0.66f, 0.25f, light * 0.35f + flash * 0.45f);
-        DrawSparks(elapsed, height);
+        _light.color = new Color(1f, 0.66f, 0.25f, empty ? 0f : light * 0.35f + flash * 0.45f);
+        DrawSparks(empty ? 2f : elapsed, height);
     }
 
     private void DrawSparks(float elapsed, float height)

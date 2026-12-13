@@ -170,10 +170,18 @@ public static class BandolierUpgradeValidation
                 Click("Upgrade slot 5");
                 _screen.Selection.SelectSlot(1);
                 Require(_screen.Selection.Slot == 4, "Confirmation allowed selecting another slot");
+                Vector2 slotBeforeCompletion = _screen.Presentation.SlotViewportPosition(4);
                 Click("Confirm replacement");
                 Require(ReferenceEquals(run.Drum.Sockets[4], _expectedReward), "Module reward not installed");
                 Require(run.RewardsComplete && run.AwaitingReward && _screen.IsOpen && Time.timeScale == 0,
                     "Both rewards must leave intermission open");
+                Require(_screen.Presentation.ChestLayout
+                    && Vector2.Distance(slotBeforeCompletion, _screen.Presentation.SlotViewportPosition(4)) < 0.001f,
+                    "Completed rewards moved the bandolier");
+                Require(GameObject.Find("Reward chest") != null && GameObject.Find("Rewards complete") != null
+                    && GameObject.Find("Upgrade offer 1") == null && !moduleVisual.gameObject.activeSelf,
+                    "Completed rewards did not show an empty chest and completion text");
+                Capture("upgrades-complete.png");
                 while (run.AwaitingReward)
                 {
                     Click("Next wave");

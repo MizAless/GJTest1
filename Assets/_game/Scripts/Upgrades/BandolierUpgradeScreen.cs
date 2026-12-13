@@ -65,8 +65,10 @@ public class BandolierUpgradeScreen : MonoBehaviour
             UpgradePresentation.ChestMouth);
         _chest = chestRoot.gameObject.AddComponent<RewardChestView>();
         _chest.Initialize();
-        _rewardsDone = Label(_rewards, "Rewards complete", new Vector2(0.035f, 0.35f), new Vector2(0.37f, 0.7f), 23);
+        _rewardsDone = Label(_rewards, "Rewards complete", new Vector2(0.25f, 0.71f), new Vector2(0.75f, 0.83f), 27);
         _rewardsDone.text = "Награды получены";
+        _rewardsDone.alignment = TextAnchor.MiddleCenter;
+        _rewardsDone.color = Gold;
         for (int index = 0; index < 3; index++)
         {
             int offer = index;
@@ -288,7 +290,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
         _heading.enabled = !shop;
         _clearSelection.gameObject.SetActive(!shop);
         _presentation.OffersVisible = rewards && !_run.RewardsComplete;
-        bool chestLayout = _presentation.OffersVisible;
+        bool chestLayout = rewards;
         _presentation.SetChestLayout(chestLayout);
         _chest.gameObject.SetActive(chestLayout);
         _bandolierTitle.enabled = !shop && !chestLayout;
@@ -381,8 +383,8 @@ public class BandolierUpgradeScreen : MonoBehaviour
         if (_presentation.ChestLayout)
         {
             string instruction = _run.ChoosingModule
-                ? "???????? ?????? ??? ?????? ??????."
-                : "???????? ?????? ??? ?????? ???????.";
+                ? "Выберите гнездо для нового модуля."
+                : "Выберите гнездо для нового патрона.";
             _instructions.text = _selection.Offer >= 0 ? instruction : "";
             return;
         }
@@ -490,7 +492,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
 
     private void RefreshOfferLayout(Vector2 canvasSize)
     {
-        if (CurrentPage != IntermissionStage.Rewards || _run.RewardsComplete)
+        if (CurrentPage != IntermissionStage.Rewards)
         {
             return;
         }
@@ -498,7 +500,11 @@ public class BandolierUpgradeScreen : MonoBehaviour
         bool chestLayout = _presentation.ChestLayout;
         if (chestLayout)
         {
-            _chest.Draw(_presentation.RevealTime, canvasSize.y, canvasSize.x);
+            _chest.Draw(_presentation.RevealTime, canvasSize.y, canvasSize.x, _run.RewardsComplete);
+        }
+        if (_run.RewardsComplete)
+        {
+            return;
         }
         for (int index = 0; index < _offerButtons.Length; index++)
         {
