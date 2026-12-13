@@ -15,7 +15,7 @@ public sealed class StaticShooterStage : MonoBehaviour
 
     private Camera _camera;
     private Quaternion _cameraRestRotation;
-    private Quaternion _heroRestRotation;
+    private GunslingerVisual _character;
     private Vector2 _shoulderLook;
     private bool _shoulderAim;
     private bool _ownsCursorLock;
@@ -99,12 +99,11 @@ public sealed class StaticShooterStage : MonoBehaviour
         _hero.SetPositionAndRotation(
             _camera.ViewportToWorldPoint(new Vector3(0.20f, 0.23f, 4.8f)),
             _camera.transform.rotation);
-        _heroRestRotation = _hero.rotation;
         CollectionTarget = new GameObject("Loot collection target").transform;
         CollectionTarget.SetParent(_hero, false);
         CollectionTarget.localPosition = new Vector3(0.3f, 0.6f, 0);
-        GunslingerVisual character = _hero.GetComponent<GunslingerVisual>();
-        _weapon = Instantiate(_art.RevolverPrefab, character.WeaponSocket, false).GetComponent<RevolverVisual>();
+        _character = _hero.GetComponent<GunslingerVisual>();
+        _weapon = Instantiate(_art.RevolverPrefab, _character.WeaponSocket, false).GetComponent<RevolverVisual>();
     }
 
     public static void ConfigureCamera(Camera camera)
@@ -259,7 +258,7 @@ public sealed class StaticShooterStage : MonoBehaviour
         _look = Vector2.zero;
         _autoReticlePosition = null;
         _camera.transform.SetPositionAndRotation(_cameraRestPosition, _cameraRestRotation);
-        _hero.rotation = _heroRestRotation;
+        _character.SetShoulderPose(enabled, Vector2.zero);
     }
 
     private void UpdateShoulderLook()
@@ -274,9 +273,7 @@ public sealed class StaticShooterStage : MonoBehaviour
         Vector3 offset = _cameraRestPosition - _hero.position;
         _camera.transform.SetPositionAndRotation(_hero.position + turn * offset, turn * _cameraRestRotation);
 
-        Quaternion bodyTurn = Quaternion.Euler(_shoulderLook.y * 0.3f, _shoulderLook.x * 0.55f,
-            -_shoulderLook.x * 0.12f);
-        _hero.rotation = bodyTurn * _heroRestRotation;
+        _character.SetShoulderPose(true, _shoulderLook);
     }
 
     private void ReleaseCursorLock()

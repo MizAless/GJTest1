@@ -162,3 +162,4 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _weaponSocket: {fileID: 524961363372543753}
+  _body: {fileID: 8479418455778342956}
