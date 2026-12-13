@@ -132,6 +132,11 @@ public static class OverworldValidation
             Require(map.Find("Map/Fog of war").gameObject.activeSelf, "Fog must cover the initial distant route.");
             Require(markers.Length < map.GetComponentsInChildren<Button>(true).Length,
                 "Distant nodes must be hidden behind fog.");
+            GameObject unknown = GameObject.Find("Unknown node");
+            Require(unknown != null && unknown.GetComponent<Image>().sprite != null
+                && unknown.GetComponent<Button>() == null, "Frontier node must have anonymous noninteractive art.");
+            Require(map.Find("Map/Frontier trails").GetComponentsInChildren<Image>().Length > 0,
+                "Expected a visible trail leading into the fog.");
         }
         Require(markers.All(marker => marker.GetComponent<Image>().sprite != null), "A node sprite did not import.");
         var available = markers.Where(marker => marker.interactable).ToArray();

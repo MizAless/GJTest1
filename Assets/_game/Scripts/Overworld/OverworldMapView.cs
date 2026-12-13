@@ -9,6 +9,7 @@ internal sealed class OverworldMapView
     {
         public OverworldRoute.Node From;
         public OverworldRoute.Node To;
+        public RectTransform Root;
         public readonly List<Image> Dashes = new List<Image>();
     }
 
@@ -18,6 +19,7 @@ internal sealed class OverworldMapView
     private static readonly Color Ink = new Color32(32, 19, 25, 255);
     private static readonly Color Gold = new Color32(255, 213, 139, 255);
     private static readonly Color TrailIvory = new Color32(255, 239, 211, 255);
+    private static readonly Color FrontierTrail = new Color32(176, 154, 140, 255);
     private static readonly Color TrailGold = new Color32(255, 197, 78, 255);
     private static readonly Color Completed = new Color32(157, 145, 130, 255);
     private static readonly Color Locked = new Color32(131, 109, 105, 255);
@@ -33,6 +35,9 @@ internal sealed class OverworldMapView
     private readonly List<Trail> _trails = new List<Trail>();
     private readonly HashSet<OverworldRoute.Node> _visited = new HashSet<OverworldRoute.Node>();
     private readonly HashSet<OverworldRoute.Node> _visible = new HashSet<OverworldRoute.Node>();
+    private readonly Dictionary<OverworldRoute.Node, Image> _unknownMarkers = new Dictionary<OverworldRoute.Node, Image>();
+    private readonly RectTransform _trailsLayer;
+    private readonly RectTransform _frontierTrails;
     private readonly RectTransform _fog;
     private readonly RectTransform _fogBody;
     private readonly Dictionary<OverworldRoute.Node, Image> _completionMarks = new Dictionary<OverworldRoute.Node, Image>();
@@ -59,6 +64,7 @@ internal sealed class OverworldMapView
             particle.color = new Color32(246, 180, 118, 120);
             particle.raycastTarget = false;
         }
+        _trailsLayer = Rect(_map, "Known trails", Vector2.zero, Vector2.zero);
         foreach (OverworldRoute.Node node in route.Nodes)
         {
             DrawLinks(node);
@@ -78,6 +84,14 @@ internal sealed class OverworldMapView
             FogStrip(new Vector2((band + .5f) * FogBandWidth, 0), tint);
         }
         _fogBody = FogStrip(Vector2.zero, fogColor);
+        _frontierTrails = Rect(_map, "Frontier trails", Vector2.zero, Vector2.zero);
+        foreach (OverworldRoute.Node node in route.Nodes)
+        {
+            Image marker = SpriteImage(_map, "Unknown node", "Unknown", Position(node), new Vector2(43, 43));
+            marker.color = new Color32(210, 192, 186, 255);
+            marker.gameObject.SetActive(false);
+            _unknownMarkers.Add(node, marker);
+        }
 
         _hero = SpriteImage(_map, "Gunslinger", "Gunslinger", Position(route.First) + new Vector2(-32, 48), new Vector2(74, 84)).rectTransform;
         _steps = _hero.gameObject.AddComponent<AudioSource>();
@@ -109,16 +123,7 @@ internal sealed class OverworldMapView
             Color inactive = _completionMarks[entry.Key].enabled ? Completed : Locked;
             entry.Value.targetGraphic.color = open ? Gold : inactive;
         }
-        foreach (Trail trail in _trails)
-        {
-            bool visible = _visible.Contains(trail.From) && _visible.Contains(trail.To);
-            Color color = trail.From == _lastStop ? TrailGold : TrailIvory;
-            foreach (Image dash in trail.Dashes)
-            {
-                dash.transform.parent.gameObject.SetActive(visible);
-                dash.color = color;
-            }
-        }
+        UpdateTrails();
 
         _caption.text = "Выбери следующий узел";
         while (_selection == null)
@@ -166,6 +171,45 @@ internal sealed class OverworldMapView
     public void Hide()
     {
         _cover.gameObject.SetActive(false);
+    }
+
+    private void UpdateTrails()
+    {
+        foreach (Image marker in _unknownMarkers.Values)
+        {
+            marker.gameObject.SetActive(false);
+        }
+
+        foreach (Trail trail in _trails)
+        {
+            bool sourceVisible = _visible.Contains(trail.From);
+            bool targetVisible = _visible.Contains(trail.To);
+            bool frontier = sourceVisible && !_visited.Contains(trail.From) && !targetVisible;
+            bool visible = sourceVisible && (targetVisible || frontier);
+            trail.Root.gameObject.SetActive(visible);
+            if (!visible)
+            {
+                continue;
+            }
+
+            RectTransform layer = frontier ? _frontierTrails : _trailsLayer;
+            if (trail.Root.parent != layer)
+            {
+                trail.Root.SetParent(layer, false);
+            }
+
+            Color color = trail.From == _lastStop ? TrailGold : TrailIvory;
+            if (frontier)
+            {
+                color = FrontierTrail;
+                _unknownMarkers[trail.To].gameObject.SetActive(true);
+            }
+
+            foreach (Image dash in trail.Dashes)
+            {
+                dash.color = color;
+            }
+        }
     }
 
     private RectTransform FogStrip(Vector2 position, Color color)
@@ -230,7 +274,12 @@ internal sealed class OverworldMapView
     {
         foreach (OverworldRoute.Node next in node.Next)
         {
-            var trail = new Trail { From = node, To = next };
+            var trail = new Trail
+            {
+                From = node,
+                To = next,
+                Root = Rect(_trailsLayer, "Trail", Vector2.zero, Vector2.zero)
+            };
             _trails.Add(trail);
             Vector2 start = Position(node);
             Vector2 delta = Position(next) - start;
@@ -238,7 +287,7 @@ internal sealed class OverworldMapView
             float rotation = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
             for (float distance = 25; distance < delta.magnitude - 23; distance += 14)
             {
-                RectTransform position = Rect(_map, "Trail dash outline", start + direction * distance, new Vector2(12, 8));
+                RectTransform position = Rect(trail.Root, "Trail dash outline", start + direction * distance, new Vector2(12, 8));
                 position.localRotation = Quaternion.Euler(0, 0, rotation);
                 Image outline = position.gameObject.AddComponent<Image>();
                 outline.color = Ink;
