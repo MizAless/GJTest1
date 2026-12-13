@@ -5,6 +5,16 @@ using UnityEngine.UI;
 
 internal sealed class OverworldMapView
 {
+    private sealed class Trail
+    {
+        public OverworldRoute.Node From;
+        public OverworldRoute.Node To;
+        public readonly List<Image> Dashes = new List<Image>();
+    }
+
+    private const int VisibilitySteps = 2;
+    private const float FogBandWidth = 12;
+    private const float MapRightEdge = 640;
     private static readonly Color Ink = new Color32(32, 19, 25, 255);
     private static readonly Color Gold = new Color32(255, 213, 139, 255);
     private static readonly Color TrailIvory = new Color32(255, 239, 211, 255);
@@ -20,7 +30,11 @@ internal sealed class OverworldMapView
     private readonly Text _inventory;
     private readonly AudioSource _steps;
     private readonly Dictionary<OverworldRoute.Node, Button> _buttons = new Dictionary<OverworldRoute.Node, Button>();
-    private readonly Dictionary<OverworldRoute.Node, List<Image>> _outgoing = new Dictionary<OverworldRoute.Node, List<Image>>();
+    private readonly List<Trail> _trails = new List<Trail>();
+    private readonly HashSet<OverworldRoute.Node> _visited = new HashSet<OverworldRoute.Node>();
+    private readonly HashSet<OverworldRoute.Node> _visible = new HashSet<OverworldRoute.Node>();
+    private readonly RectTransform _fog;
+    private readonly RectTransform _fogBody;
     private readonly Dictionary<OverworldRoute.Node, Image> _completionMarks = new Dictionary<OverworldRoute.Node, Image>();
     private readonly int _lastColumn;
     private OverworldRoute.Node _lastStop;
@@ -35,6 +49,7 @@ internal sealed class OverworldMapView
         _cover.anchorMax = Vector2.one;
         _cover.gameObject.AddComponent<Image>().color = Ink;
         _map = Rect(_cover, "Map", Vector2.zero, new Vector2(1280, 720));
+        _map.gameObject.AddComponent<RectMask2D>();
         SpriteImage(_map, "Canyon", "Canyon", Vector2.zero, _map.sizeDelta);
         _weed = SpriteImage(_map, "Tumbleweed", "Tumbleweed", Vector2.zero, new Vector2(43, 43)).rectTransform;
         for (int i = 0; i < _dust.Length; i++)
@@ -52,6 +67,17 @@ internal sealed class OverworldMapView
         {
             DrawNode(node);
         }
+
+        _fog = Rect(_map, "Fog of war", Vector2.zero, Vector2.zero);
+        Color fogColor = new Color32(27, 21, 28, 246);
+        const int fadeBands = 8;
+        for (int band = 0; band < fadeBands; band++)
+        {
+            Color tint = fogColor;
+            tint.a *= (band + 1f) / (fadeBands + 1);
+            FogStrip(new Vector2((band + .5f) * FogBandWidth, 0), tint);
+        }
+        _fogBody = FogStrip(Vector2.zero, fogColor);
 
         _hero = SpriteImage(_map, "Gunslinger", "Gunslinger", Position(route.First) + new Vector2(-32, 48), new Vector2(74, 84)).rectTransform;
         _steps = _hero.gameObject.AddComponent<AudioSource>();
@@ -74,18 +100,22 @@ internal sealed class OverworldMapView
         _cover.SetAsLastSibling();
         _cover.gameObject.SetActive(true);
         var destinations = new HashSet<OverworldRoute.Node>(available);
+        UpdateVisibility(destinations);
         foreach (KeyValuePair<OverworldRoute.Node, Button> entry in _buttons)
         {
             bool open = destinations.Contains(entry.Key);
+            entry.Value.gameObject.SetActive(_visible.Contains(entry.Key));
             entry.Value.interactable = open;
             Color inactive = _completionMarks[entry.Key].enabled ? Completed : Locked;
             entry.Value.targetGraphic.color = open ? Gold : inactive;
         }
-        foreach (KeyValuePair<OverworldRoute.Node, List<Image>> entry in _outgoing)
+        foreach (Trail trail in _trails)
         {
-            Color color = entry.Key == _lastStop ? TrailGold : TrailIvory;
-            foreach (Image dash in entry.Value)
+            bool visible = _visible.Contains(trail.From) && _visible.Contains(trail.To);
+            Color color = trail.From == _lastStop ? TrailGold : TrailIvory;
+            foreach (Image dash in trail.Dashes)
             {
+                dash.transform.parent.gameObject.SetActive(visible);
                 dash.color = color;
             }
         }
@@ -129,6 +159,7 @@ internal sealed class OverworldMapView
 
     public void Complete(OverworldRoute.Node node)
     {
+        _visited.Add(node);
         _completionMarks[node].enabled = true;
     }
 
@@ -137,18 +168,70 @@ internal sealed class OverworldMapView
         _cover.gameObject.SetActive(false);
     }
 
+    private RectTransform FogStrip(Vector2 position, Color color)
+    {
+        RectTransform strip = Rect(_fog, "Fog band", position, new Vector2(FogBandWidth, _map.sizeDelta.y));
+        Image image = strip.gameObject.AddComponent<Image>();
+        image.color = color;
+        image.raycastTarget = false;
+        return strip;
+    }
+
+    private void UpdateVisibility(IReadOnlyCollection<OverworldRoute.Node> destinations)
+    {
+        _visible.Clear();
+        _visible.UnionWith(_visited);
+        foreach (OverworldRoute.Node destination in destinations)
+        {
+            Reveal(destination, VisibilitySteps - 1);
+        }
+
+        int lastVisibleColumn = 0;
+        foreach (OverworldRoute.Node node in _visible)
+        {
+            lastVisibleColumn = Mathf.Max(lastVisibleColumn, node.Column);
+        }
+
+        float edge = ColumnX(lastVisibleColumn) + 35;
+        _fog.gameObject.SetActive(lastVisibleColumn < _lastColumn);
+        _fog.anchoredPosition = new Vector2(edge, 0);
+        float bodyStart = _fog.childCount * FogBandWidth - FogBandWidth;
+        float width = Mathf.Max(0, MapRightEdge - edge - bodyStart);
+        _fogBody.anchoredPosition = new Vector2(bodyStart + width / 2, 0);
+        _fogBody.sizeDelta = new Vector2(width, _map.sizeDelta.y);
+    }
+
+    private void Reveal(OverworldRoute.Node node, int remainingSteps)
+    {
+        _visible.Add(node);
+        if (remainingSteps == 0)
+        {
+            return;
+        }
+
+        foreach (OverworldRoute.Node next in node.Next)
+        {
+            Reveal(next, remainingSteps - 1);
+        }
+    }
+
+    private float ColumnX(int column)
+    {
+        return Mathf.Lerp(-565, 565, column / (float)Mathf.Max(1, _lastColumn));
+    }
+
     private Vector2 Position(OverworldRoute.Node node)
     {
         float progress = node.Column / (float)Mathf.Max(1, _lastColumn);
-        return new Vector2(Mathf.Lerp(-565, 565, progress), Mathf.Sin(progress * 10) * 46 + node.Lane * 115 - 26);
+        return new Vector2(ColumnX(node.Column), Mathf.Sin(progress * 10) * 46 + node.Lane * 115 - 26);
     }
 
     private void DrawLinks(OverworldRoute.Node node)
     {
-        var dashes = new List<Image>();
-        _outgoing.Add(node, dashes);
         foreach (OverworldRoute.Node next in node.Next)
         {
+            var trail = new Trail { From = node, To = next };
+            _trails.Add(trail);
             Vector2 start = Position(node);
             Vector2 delta = Position(next) - start;
             Vector2 direction = delta.normalized;
@@ -164,7 +247,7 @@ internal sealed class OverworldMapView
                 RectTransform fill = Rect(position, "Trail dash", Vector2.zero, new Vector2(8, 4));
                 Image dash = fill.gameObject.AddComponent<Image>();
                 dash.raycastTarget = false;
-                dashes.Add(dash);
+                trail.Dashes.Add(dash);
             }
         }
     }
@@ -219,7 +302,7 @@ internal sealed class OverworldMapView
             case RouteActivity.Boss: return "Босс";
             case RouteActivity.FastBattle: return node.OptionalBattle ? "Засада · дополнительная добыча" : "Засада · быстрые враги";
             case RouteActivity.EliteBattle: return node.OptionalBattle ? "Элита · дополнительная добыча" : "Бой с элитой";
-            default: return "Бой · волна " + node.Wave;
+            default: return node.OptionalBattle ? "Бой · дополнительная добыча" : "Бой · волна " + node.Wave;
         }
     }
 

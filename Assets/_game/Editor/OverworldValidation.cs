@@ -69,7 +69,9 @@ public static class OverworldValidation
                 Require(_mainFights == GameScript.WaveCount, "Main encounters missing.");
                 Require(_campfires == 2, "Campfires missing.");
                 Require(_rewards <= GameScript.WaveCount - 1, "Rewards duplicated.");
-                Require(_detours > 0 && _services > 0 && run.Economy.Inventory.Coins > 0, "Route did not grant loot or reach services.");
+                Require(_mainFights + _detours == 2 * (_rewards + _services + _campfires),
+                    "Expected twice as many encounters as upgrade or campfire stops.");
+                Require(run.Economy.Inventory.Coins > 0, "Route did not grant loot.");
                 Debug.Log($"OVERWORLD_PASSED main={_mainFights} detours={_detours} rewards={_rewards} services={_services}");
                 Exit(0);
             }
@@ -125,6 +127,12 @@ public static class OverworldValidation
             return;
         }
         Button[] markers = map.GetComponentsInChildren<Button>();
+        if (_mainFights == 0)
+        {
+            Require(map.Find("Map/Fog of war").gameObject.activeSelf, "Fog must cover the initial distant route.");
+            Require(markers.Length < map.GetComponentsInChildren<Button>(true).Length,
+                "Distant nodes must be hidden behind fog.");
+        }
         Require(markers.All(marker => marker.GetComponent<Image>().sprite != null), "A node sprite did not import.");
         var available = markers.Where(marker => marker.interactable).ToArray();
         Require(available.Length >= 1 && available.Length <= 3, "Broken or unrestricted route.");
