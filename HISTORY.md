@@ -1096,3 +1096,13 @@ Unity, OverworldValidation.Run: пройдены оба костра и весь
 ![Торговец в покое](Assets/_game/Resources/Upgrades/WagonShop/Merchant0.png) ![Торговец на вдохе](Assets/_game/Resources/Upgrades/WagonShop/Merchant1.png) ![Торговец на выдохе](Assets/_game/Resources/Upgrades/WagonShop/Merchant2.png)
 
 Unity, D3D11: проверены загрузка фона и спрайтов, смена кадров дыхания, нижняя позиция патронташа, подтверждение покупки патрона и покупка осколка.
+
+## 2026-12-13 — Доработка телеги и прилавка
+
+Телега заменена простой деревянной повозкой с брезентом и небольшими колёсами. У торговца очищен светлый край, а дыхание использует плавное смешивание кадров при постоянном размере. На одной полке стоят три вертикальных патрона и три осколка. Качество хаоса растёт по волнам и занимает один товарный слот.
+
+![Деревянная телега](Assets/_game/Resources/Upgrades/WagonShop/Wagon.png)
+
+![Торговец в покое](Assets/_game/Resources/Upgrades/WagonShop/Merchant0.png) ![Торговец на вдохе](Assets/_game/Resources/Upgrades/WagonShop/Merchant1.png) ![Торговец на выдохе](Assets/_game/Resources/Upgrades/WagonShop/Merchant2.png)
+
+Unity, D3D11: проверены три патрона и три осколка на каждой волне, отсутствие вкладок, вертикальные товары, смешивание кадров при постоянном масштабе и покупка осколка.

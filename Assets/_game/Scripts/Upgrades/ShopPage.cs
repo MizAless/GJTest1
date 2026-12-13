@@ -20,14 +20,12 @@ public sealed class ShopPage : MonoBehaviour
     private IShopService _shop;
     private RectTransform _content;
     private Text _feedback;
-    private Button _cartridgesTab;
-    private Button _shardsTab;
     private Image _merchant;
+    private Image _merchantBlend;
     private readonly Sprite[] _breath = new Sprite[3];
     private AudioSource _voice;
     private AudioClip _chuckle;
     private AudioClip _sigh;
-    private ShopProductKind _category;
     private bool _soldThisVisit;
     private readonly List<ProductCard> _cards = new List<ProductCard>();
     private readonly CartridgeIconCache _icons = new CartridgeIconCache();
@@ -46,46 +44,52 @@ public sealed class ShopPage : MonoBehaviour
             .gameObject.AddComponent<Image>();
         backdrop.sprite = Resources.Load<Sprite>("Upgrades/WagonShop/Wagon");
         backdrop.raycastTarget = false;
-        _merchant = IntermissionWidgets.Rect(transform, "Merchant", new Vector2(.21f, .565f), new Vector2(.48f, .925f))
-            .gameObject.AddComponent<Image>();
-        _merchant.raycastTarget = false;
-        _merchant.preserveAspect = true;
-        for (int i = 0; i < _breath.Length; i++)
-        {
-            _breath[i] = Resources.Load<Sprite>("Upgrades/WagonShop/Merchant" + i);
-        }
-
+        _merchant = CreateMerchantLayer("Merchant");
+        _merchantBlend = CreateMerchantLayer("Merchant breath blend");
+        _breath[0] = Resources.Load<Sprite>("Upgrades/WagonShop/Merchant2");
+        _breath[1] = Resources.Load<Sprite>("Upgrades/WagonShop/Merchant0");
+        _breath[2] = Resources.Load<Sprite>("Upgrades/WagonShop/Merchant1");
         _merchant.sprite = _breath[0];
+        _merchantBlend.color = Color.clear;
         _voice = _run.gameObject.AddComponent<AudioSource>();
         _voice.playOnAwake = false;
         _voice.ignoreListenerPause = true;
         _chuckle = Resources.Load<AudioClip>("Upgrades/WagonShop/Chuckle");
         _sigh = Resources.Load<AudioClip>("Upgrades/WagonShop/Sigh");
 
-        _content = IntermissionWidgets.Rect(transform, "Wagon counter stock", new Vector2(.44f, .459f), new Vector2(.79f, .672f));
-        _cartridgesTab = IntermissionWidgets.Button(transform, "Shop cartridges", new Vector2(.48f, .72f),
-            new Vector2(.60f, .775f), "Патроны", () => ShowCategory(ShopProductKind.Cartridge));
-        _shardsTab = IntermissionWidgets.Button(transform, "Shop shards", new Vector2(.61f, .72f),
-            new Vector2(.73f, .775f), "Осколки", () => ShowCategory(ShopProductKind.Shard));
+        _content = IntermissionWidgets.Rect(transform, "Wagon counter stock", new Vector2(.41f, .503f), new Vector2(.83f, .702f));
         _feedback = IntermissionWidgets.Label(transform, "Shop feedback", new Vector2(.38f, .39f), new Vector2(.80f, .448f), 18);
         _feedback.alignment = TextAnchor.MiddleCenter;
         _feedback.gameObject.AddComponent<Outline>().effectColor = Color.black;
     }
 
+    private Image CreateMerchantLayer(string name)
+    {
+        Image image = IntermissionWidgets.Rect(transform, name, new Vector2(.19f, .55f), new Vector2(.43f, .91f))
+            .gameObject.AddComponent<Image>();
+        image.raycastTarget = false;
+        image.preserveAspect = true;
+        return image;
+    }
+
     private void Update()
     {
-        float phase = Mathf.Repeat(Time.unscaledTime / 3.2f, 1);
-        float breath = (1 - Mathf.Cos(phase * 2 * Mathf.PI)) * .5f;
-        int frame = Mathf.Min(Mathf.FloorToInt(breath * _breath.Length), _breath.Length - 1);
+        const float CycleDuration = 4;
+        float phase = Mathf.Repeat(Time.unscaledTime / CycleDuration, 1);
+        float framePosition = (1 - Mathf.Cos(phase * 2 * Mathf.PI)) * .5f * (_breath.Length - 1);
+        int frame = Mathf.Min(Mathf.FloorToInt(framePosition), _breath.Length - 2);
+        float blend = Mathf.SmoothStep(0, 1, framePosition - frame);
         _merchant.sprite = _breath[frame];
-        _merchant.rectTransform.localScale = new Vector3(1 + breath * .015f, 1 + breath * .027f, 1);
+        _merchant.color = new Color(1, 1, 1, 1 - blend);
+        _merchantBlend.sprite = _breath[frame + 1];
+        _merchantBlend.color = new Color(1, 1, 1, blend);
     }
 
     public void Open()
     {
         Visit = _shop.Open(_run.Round);
         _soldThisVisit = false;
-        ShowCategory(ShopProductKind.Cartridge);
+        BuildStock();
     }
 
     public void Leave()
@@ -96,14 +100,13 @@ public sealed class ShopPage : MonoBehaviour
         }
     }
 
-    private void ShowCategory(ShopProductKind category)
+    private void BuildStock()
     {
         if (AwaitingConfirmation)
         {
             return;
         }
 
-        _category = category;
         ClearSelection();
         foreach (Transform child in _content)
         {
@@ -113,27 +116,13 @@ public sealed class ShopPage : MonoBehaviour
         _cards.Clear();
         _icons.Dispose();
 
-        int count = 0;
-        foreach (ShopOffer offer in Visit.Offers)
-        {
-            if (offer.Kind == category)
-            {
-                count++;
-            }
-        }
-
+        int count = Visit.Offers.Count;
         var shardArt = Resources.Load<ShardDropSettings>(ShardDropSettings.ResourcePath);
-        int stockIndex = 0;
-        for (int i = 0; i < Visit.Offers.Count; i++)
+        for (int i = 0; i < count; i++)
         {
             ShopOffer offer = Visit.Offers[i];
-            if (offer.Kind != category)
-            {
-                continue;
-            }
-
             float width = 1f / count;
-            float left = stockIndex++ * width;
+            float left = i * width;
             Button button = IntermissionWidgets.Button(_content, "Shop product " + i,
                 new Vector2(left, 0), new Vector2(left + width, 1), "", () => SelectOffer(offer));
             button.transition = Selectable.Transition.None;
@@ -152,7 +141,6 @@ public sealed class ShopPage : MonoBehaviour
                 AmmoItem preview = offer.Cartridge;
                 RawImage image = artwork.gameObject.AddComponent<RawImage>();
                 image.texture = _icons.Get(preview);
-                artwork.localRotation = Quaternion.Euler(0, 0, (stockIndex - (count + 1) * .5f) * -38);
                 icon = image;
                 button.gameObject.AddComponent<TooltipTrigger>().Bind(() => AmmoTooltipContent.Create(preview));
             }
@@ -170,8 +158,6 @@ public sealed class ShopPage : MonoBehaviour
             shadow.effectDistance = new Vector2(4, -5);
             _cards.Add(new ProductCard { Offer = offer, Button = button, Label = label, Icon = icon });
         }
-        IntermissionWidgets.Select(_cartridgesTab, _category == ShopProductKind.Cartridge);
-        IntermissionWidgets.Select(_shardsTab, _category == ShopProductKind.Shard);
         Changed?.Invoke();
         Refresh();
     }
