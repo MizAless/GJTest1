@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
 internal enum RouteActivity
 {
@@ -8,7 +8,8 @@ internal enum RouteActivity
     Boss,
     Rewards,
     Shop,
-    Craft
+    Craft,
+    Campfire
 }
 
 internal sealed class OverworldRoute
@@ -41,6 +42,7 @@ internal sealed class OverworldRoute
     {
         _random = new System.Random(seed);
         Node previous = null;
+        Node campfire = null;
         for (int wave = 1; wave <= GameScript.WaveCount; wave++)
         {
             bool final = wave == GameScript.WaveCount;
@@ -56,6 +58,8 @@ internal sealed class OverworldRoute
 
             Node encounter = Add(battle, wave);
             previous?.Next.Add(encounter);
+            campfire?.Next.Add(encounter);
+            campfire = null;
             if (final)
             {
                 break;
@@ -63,6 +67,12 @@ internal sealed class OverworldRoute
 
             LastColumn++;
             previous = AddIntermission(encounter, wave);
+            if (wave % 2 == 0)
+            {
+                campfire = Add(RouteActivity.Campfire, wave, 1);
+                previous.Next.Add(campfire);
+                LastColumn++;
+            }
         }
     }
 

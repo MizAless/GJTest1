@@ -9,6 +9,7 @@ internal sealed class OverworldMapView
     private static readonly Color Gold = new Color32(255, 213, 139, 255);
     private static readonly Color TrailIvory = new Color32(255, 239, 211, 255);
     private static readonly Color TrailGold = new Color32(255, 197, 78, 255);
+    private static readonly Color Completed = new Color32(157, 145, 130, 255);
     private static readonly Color Locked = new Color32(131, 109, 105, 255);
     private readonly RectTransform _cover;
     private readonly RectTransform _map;
@@ -20,7 +21,7 @@ internal sealed class OverworldMapView
     private readonly AudioSource _steps;
     private readonly Dictionary<OverworldRoute.Node, Button> _buttons = new Dictionary<OverworldRoute.Node, Button>();
     private readonly Dictionary<OverworldRoute.Node, List<Image>> _outgoing = new Dictionary<OverworldRoute.Node, List<Image>>();
-    private readonly HashSet<OverworldRoute.Node> _visited = new HashSet<OverworldRoute.Node>();
+    private readonly Dictionary<OverworldRoute.Node, Image> _completionMarks = new Dictionary<OverworldRoute.Node, Image>();
     private readonly int _lastColumn;
     private OverworldRoute.Node _lastStop;
     private OverworldRoute.Node _selection;
@@ -77,7 +78,8 @@ internal sealed class OverworldMapView
         {
             bool open = destinations.Contains(entry.Key);
             entry.Value.interactable = open;
-            entry.Value.targetGraphic.color = open ? Gold : _visited.Contains(entry.Key) ? Color.white : Locked;
+            Color inactive = _completionMarks[entry.Key].enabled ? Completed : Locked;
+            entry.Value.targetGraphic.color = open ? Gold : inactive;
         }
         foreach (KeyValuePair<OverworldRoute.Node, List<Image>> entry in _outgoing)
         {
@@ -118,12 +120,17 @@ internal sealed class OverworldMapView
 
         _hero.anchoredPosition = end;
         _hero.localRotation = Quaternion.identity;
-        _visited.Add(_selection);
+
         _lastStop = _selection;
         Hide();
     }
 
     public OverworldRoute.Node Selection => _selection;
+
+    public void Complete(OverworldRoute.Node node)
+    {
+        _completionMarks[node].enabled = true;
+    }
 
     public void Hide()
     {
@@ -195,12 +202,17 @@ internal sealed class OverworldMapView
         });
         hover.triggers.Add(enter);
         _buttons.Add(node, button);
+        Image mark = SpriteImage(image.transform, "Completed", "Completed",
+            new Vector2(size * .39f, size * .39f), new Vector2(18, 18));
+        mark.enabled = false;
+        _completionMarks.Add(node, mark);
     }
 
     private static string Describe(OverworldRoute.Node node)
     {
         switch (node.Activity)
         {
+            case RouteActivity.Campfire: return "Костёр";
             case RouteActivity.Rewards: return "Патроны и модули";
             case RouteActivity.Shop: return "Магазин";
             case RouteActivity.Craft: return "Мастерская";

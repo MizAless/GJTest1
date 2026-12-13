@@ -13,6 +13,7 @@ public static class OverworldValidation
     private static int _detours;
     private static int _rewards;
     private static int _services;
+    private static int _campfires;
     private static int _lastBattle;
     private static RunPhase? _observed;
     private static bool _pendingClick;
@@ -55,6 +56,10 @@ public static class OverworldValidation
                 typeof(RunDirector).GetField("_skipWaveRequested", BindingFlags.Instance | BindingFlags.NonPublic)
                     .SetValue(run, true);
             }
+            if (run.Phase == RunPhase.Campfire && GameObject.Find("Campfire screen") != null && !_pendingClick)
+            {
+                CompleteCampfire(run);
+            }
             if (run.AwaitingReward)
             {
                 CompleteStage(run);
@@ -62,6 +67,7 @@ public static class OverworldValidation
             if (run.Victory)
             {
                 Require(_mainFights == GameScript.WaveCount, "Main encounters missing.");
+                Require(_campfires == 2, "Campfires missing.");
                 Require(_rewards == GameScript.WaveCount - 1, "Rewards missing or duplicated.");
                 Require(_detours > 0 && _services > 0 && run.Economy.Inventory.Coins > 0, "Route did not grant loot or reach services.");
                 Debug.Log($"OVERWORLD_PASSED main={_mainFights} detours={_detours} rewards={_rewards} services={_services}");
@@ -87,6 +93,10 @@ public static class OverworldValidation
             {
                 Require(run.Round == _lastBattle + 1, "Primary progression advanced incorrectly.");
                 _mainFights++;
+                if (run.Round == 1)
+                {
+                    Require(run.PlayerHealth.TryTakeDamage(45), "Cannot arrange campfire injury.");
+                }
                 _lastBattle = run.Round;
             }
         }
@@ -118,11 +128,47 @@ public static class OverworldValidation
         Require(markers.All(marker => marker.GetComponent<Image>().sprite != null), "A node sprite did not import.");
         var available = markers.Where(marker => marker.interactable).ToArray();
         Require(available.Length >= 1 && available.Length <= 2, "Broken or unrestricted route.");
-        Button choice = available.FirstOrDefault(marker => marker.name.Contains("\u0434\u043e\u043f\u043e\u043b\u043d\u0438\u0442\u0435\u043b\u044c\u043d\u0430\u044f")) ?? available[0];
+        if (_mainFights > 0)
+        {
+            Require(map.GetComponentsInChildren<Image>().Any(image => image.name == "Completed" && image.enabled && image.sprite != null),
+                "A completed node is missing its marker.");
+        }
+
+        Button choice = available.FirstOrDefault(marker => marker.name == "\u041a\u043e\u0441\u0442\u0451\u0440")
+            ?? available.FirstOrDefault(marker => marker.name.Contains("\u0434\u043e\u043f\u043e\u043b\u043d\u0438\u0442\u0435\u043b\u044c\u043d\u0430\u044f")) ?? available[0];
         Button locked = markers.First(marker => !marker.interactable);
         locked.onClick.Invoke();
         choice.onClick.Invoke();
         _pendingClick = true;
+    }
+
+    private static void CompleteCampfire(RunDirector run)
+    {
+        _campfires++;
+        _pendingClick = true;
+        GameObject panel = GameObject.Find("Campfire screen");
+        Button[] buttons = panel.GetComponentsInChildren<Button>();
+        Button confirm = buttons.Single(button => button.name == "Confirm sacrifice");
+        Button first = buttons.Single(button => button.name == "Campfire slot 1");
+        if (_campfires == 1)
+        {
+            AmmoItem oldCartridge = run.Drum.Cartridges[0];
+            AmmoItem module = run.Drum.Sockets[0];
+            float expected = Mathf.Min(run.PlayerHealth.MaximumHealth,
+                run.PlayerHealth.Health + 20 * ((int)oldCartridge.Rarity + 1));
+            Require(first.interactable && !confirm.interactable, "Campfire did not require a cartridge selection.");
+            first.onClick.Invoke();
+            confirm.onClick.Invoke();
+            Require(Mathf.Approximately(run.PlayerHealth.Health, expected), "Incorrect campfire healing.");
+            AmmoItem replacement = run.Drum.Cartridges[0];
+            Require(replacement != oldCartridge && replacement.Rarity == BulletRarity.Common
+                && replacement.Archetype == null && replacement.Trigger == AmmoTrigger.None
+                && run.Drum.Sockets[0] == module, "Invalid replacement cartridge or lost socket module.");
+            confirm.onClick.Invoke();
+            Require(run.Drum.Cartridges[0] == replacement, "A second sacrifice was allowed.");
+        }
+
+        buttons.Single(button => button.name == "Back to map").onClick.Invoke();
     }
 
     private static void CompleteStage(RunDirector run)

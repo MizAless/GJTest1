@@ -15,6 +15,18 @@ public class PlayerHealth : MonoBehaviour
         Health = _maximumHealth;
     }
 
+    public float Restore(float amount)
+    {
+        if (amount <= 0 || IsDead)
+        {
+            return 0;
+        }
+
+        float previousHealth = Health;
+        Health = Mathf.Min(_maximumHealth, Health + amount);
+        return Health - previousHealth;
+    }
+
     public bool TryTakeDamage(float amount)
     {
         RunDirector run = RunDirector.Instance;

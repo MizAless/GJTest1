@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 
 public enum RunPhase
 {
-    Starting, Combat, ResolvingShots, CollectingLoot, Intermission, Victory, Defeat, Restarting, Overworld
+    Starting, Combat, ResolvingShots, CollectingLoot, Intermission, Victory, Defeat, Restarting, Overworld, Campfire
 }
 
 public class RunDirector : MonoBehaviour
@@ -25,6 +25,7 @@ public class RunDirector : MonoBehaviour
     private WaveSettings.IntermissionStage[] _intermissionStages = Array.Empty<WaveSettings.IntermissionStage>();
     private int _intermissionIndex;
     private OverworldRoute.Node _routeNode;
+    private bool _campfireSacrificed;
 
     public bool UsesOverworld => StaticShooterStage.Instance != null;
 
@@ -128,6 +129,11 @@ public class RunDirector : MonoBehaviour
                 case RouteActivity.Shop:
                     yield return PlayRouteStage(WaveSettings.IntermissionStage.Shop);
                     break;
+                case RouteActivity.Campfire:
+                    _campfireSacrificed = false;
+                    SetPhase(RunPhase.Campfire);
+                    yield return _ui.VisitCampfire();
+                    break;
                 case RouteActivity.Craft:
                     yield return PlayRouteStage(WaveSettings.IntermissionStage.Craft);
                     break;
@@ -139,8 +145,37 @@ public class RunDirector : MonoBehaviour
                     }
                     break;
             }
+            if (IsCurrentRun(scope))
+            {
+                _ui.CompleteRouteNode(_routeNode);
+            }
             available = _routeNode.Next;
         }
+    }
+
+    internal float CampfireHealing(int slot)
+    {
+        const int HealthPerRarity = 20;
+        AmmoItem item = Drum.Cartridges[slot];
+        return Mathf.Min(HealthPerRarity * ((int)item.Rarity + 1), PlayerHealth.MaximumHealth - PlayerHealth.Health);
+    }
+
+    internal bool TrySacrificeCartridge(int slot)
+    {
+        if (Phase != RunPhase.Campfire || _campfireSacrificed || !Economy.IsActive
+            || slot < 0 || slot >= Drum.MaxBullets)
+        {
+            return false;
+        }
+
+        if (PlayerHealth.Restore(CampfireHealing(slot)) <= 0)
+        {
+            return false;
+        }
+
+        _campfireSacrificed = true;
+        Drum.Install(slot, AmmoItem.Ordinary(), module: false);
+        return true;
     }
 
     private IEnumerator PlayRouteStage(WaveSettings.IntermissionStage stage)

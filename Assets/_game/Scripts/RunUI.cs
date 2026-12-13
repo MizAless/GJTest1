@@ -18,6 +18,7 @@ public class RunUI : MonoBehaviour
     private Text _coins;
     private BandolierUpgradeScreen _upgradeScreen;
     private OverworldMapView _overworld;
+    private RectTransform _campfirePanel;
     internal OverworldRoute.Node SelectedRouteNode => _overworld.Selection;
 
     internal void InitializeOverworld(OverworldRoute route)
@@ -34,6 +35,106 @@ public class RunUI : MonoBehaviour
         yield return _overworld.Select(available, inventory);
         StaticShooterStage.Instance?.SetArenaCovered(false);
         _cartridgeHud.gameObject.SetActive(true);
+    }
+
+    internal void CompleteRouteNode(OverworldRoute.Node node)
+    {
+        _overworld.Complete(node);
+    }
+
+    internal IEnumerator VisitCampfire()
+    {
+        TooltipPresenter.For(_canvas).HideAll();
+        _cartridgeHud.gameObject.SetActive(false);
+        StaticShooterStage.Instance?.SetArenaCovered(true);
+
+        _campfirePanel = PanelRect(_root, "Campfire screen", 0, 0, 0, 0, new Color32(29, 19, 24, 255));
+        _campfirePanel.anchorMin = Vector2.zero;
+        _campfirePanel.anchorMax = Vector2.one;
+        RectTransform card = PanelRect(_campfirePanel, "Campfire", 0, 0, 708, 450, new Color32(59, 38, 35, 255));
+        card.anchorMin = card.anchorMax = card.pivot = new Vector2(.5f, .5f);
+        card.anchoredPosition = Vector2.zero;
+
+        Image icon = Rect(card, "Fire", 322, 20, 64, 64).gameObject.AddComponent<Image>();
+        icon.sprite = Resources.Load<Sprite>("Overworld/Campfire");
+        icon.preserveAspect = true;
+        icon.raycastTarget = false;
+        Text title = Label(card, "Title", 24, 88, 660, 34, 30);
+        title.alignment = TextAnchor.MiddleCenter;
+        title.text = "КОСТЁР";
+        title.color = Gold;
+
+        Text health = Label(card, "Health", 24, 124, 660, 28, 20);
+        health.alignment = TextAnchor.MiddleCenter;
+        health.text = CampfireHealthText();
+        Text hint = Label(card, "Hint", 24, 152, 660, 28, 17);
+        hint.alignment = TextAnchor.MiddleCenter;
+        hint.text = _run.PlayerHealth.Health >= _run.PlayerHealth.MaximumHealth
+            ? "Здоровье уже полное"
+            : "Выбери патрон. Его заменит обычный.";
+
+        int selected = -1;
+        bool leave = false;
+        Button confirm = MakeButton(card, "Confirm sacrifice", 90, 362, 252, 50, null);
+        confirm.interactable = false;
+        TextOf(confirm, "Пожертвовать", Gold);
+        Button back = MakeButton(card, "Back to map", 366, 362, 252, 50, () => leave = true);
+        TextOf(back, "На карту", Color.white);
+
+        var slots = new List<Button>();
+        for (int index = 0; index < _run.Drum.MaxBullets; index++)
+        {
+            int slot = index;
+            AmmoItem cartridge = _run.Drum.Cartridges[slot];
+            float recovery = _run.CampfireHealing(slot);
+            bool selectable = recovery > 0;
+            Button choice = MakeButton(card, $"Campfire slot {slot + 1}", 24 + slot % 3 * 222, 186 + slot / 3 * 74, 216, 66, () =>
+            {
+                selected = slot;
+                confirm.interactable = true;
+                TextOf(confirm, $"Пожертвовать · +{recovery:0.#} HP", Gold);
+                foreach (Button button in slots)
+                {
+                    button.targetGraphic.color = button == slots[slot]
+                        ? new Color32(117, 71, 42, 255)
+                        : new Color(.15f, .2f, .28f);
+                }
+            });
+            choice.interactable = selectable;
+            TextOf(choice, $"{slot + 1}. {cartridge.Name}\n+{recovery:0.#} HP", AmmoItem.RarityColor(cartridge.Rarity));
+            choice.gameObject.AddComponent<TooltipTrigger>().Bind(() => AmmoTooltipContent.Create(_run.Drum.Cartridges[slot]));
+            slots.Add(choice);
+        }
+
+        confirm.onClick.AddListener(() =>
+        {
+            if (!_run.TrySacrificeCartridge(selected))
+            {
+                return;
+            }
+
+            health.text = CampfireHealthText();
+            hint.text = "Патрон заменён обычным";
+            foreach (Button button in slots)
+            {
+                button.gameObject.SetActive(false);
+            }
+            confirm.gameObject.SetActive(false);
+            TooltipPresenter.For(_canvas).HideAll();
+        });
+
+        yield return new WaitUntil(() => leave);
+        TooltipPresenter.For(_canvas).HideAll();
+        _campfirePanel.gameObject.SetActive(false);
+        Destroy(_campfirePanel.gameObject);
+        _campfirePanel = null;
+        StaticShooterStage.Instance?.SetArenaCovered(false);
+        _cartridgeHud.gameObject.SetActive(true);
+    }
+
+    private string CampfireHealthText()
+    {
+        return $"Здоровье {_run.PlayerHealth.Health:0.#} / {_run.PlayerHealth.MaximumHealth:0.#}";
     }
 
     public BandolierUpgradeScreen UpgradeScreen => _upgradeScreen;
@@ -78,7 +179,11 @@ public class RunUI : MonoBehaviour
     }
     Button MakeButton(Transform parent,string name,float x,float y,float w,float h,UnityEngine.Events.UnityAction action)
     {
-        var r=PanelRect(parent,name,x,y,w,h,new Color(.15f,.2f,.28f));var b=r.gameObject.AddComponent<Button>();b.targetGraphic=r.GetComponent<Image>();b.onClick.AddListener(action);
+        var r=PanelRect(parent,name,x,y,w,h,new Color(.15f,.2f,.28f));var b=r.gameObject.AddComponent<Button>();b.targetGraphic=r.GetComponent<Image>();
+        if (action != null)
+        {
+            b.onClick.AddListener(action);
+        }
         var t=Label(r,"Label",9,6,w-18,h-12,15);t.alignment=TextAnchor.MiddleCenter; return b;
     }
     void TextOf(Button b,string text,Color color) { var t=b.GetComponentInChildren<Text>();t.text=text;t.color=color; }
@@ -129,6 +234,10 @@ public class RunUI : MonoBehaviour
     public void ShowDefeat()
     {
         _overworld?.Hide();
+        if (_campfirePanel != null)
+        {
+            Destroy(_campfirePanel.gameObject);
+        }
         _upgradeScreen.Close();
         StaticShooterStage.Instance?.SetArenaCovered(false);
         TooltipPresenter.For(_canvas).HideAll();
