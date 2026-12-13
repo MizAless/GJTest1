@@ -148,10 +148,11 @@ public class BandolierUpgradeScreen : MonoBehaviour
         _craftPage.Initialize(_run, _selection);
         _craftPage.Changed += Refresh;
         _craftPage.Crafted += slot => _presentation.PulseSlot(slot);
-        RectTransform shop = Rect(_view, "Shop page", new Vector2(0.025f, 0.17f), new Vector2(0.385f, 0.79f));
+        RectTransform shop = Rect(_view, "Shop page", Vector2.zero, Vector2.one);
         _shopPage = shop.gameObject.AddComponent<ShopPage>();
         _shopPage.Initialize(_run, _selection);
         _shopPage.Changed += Refresh;
+        shop.SetAsFirstSibling();
         _coins = Label(_view, "Intermission coins", new Vector2(0.73f, 0.89f), new Vector2(0.97f, 0.965f), 22);
         _coins.alignment = TextAnchor.MiddleRight;
         _coins.color = Gold;
@@ -168,6 +169,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
         _view.gameObject.SetActive(true);
         _view.SetAsLastSibling();
         _selection.Reset();
+        _presentation.SetShopLayout(CurrentPage == IntermissionStage.Shop);
         _presentation.Open(replay);
         if (CurrentPage == IntermissionStage.Shop)
         {
@@ -220,6 +222,10 @@ public class BandolierUpgradeScreen : MonoBehaviour
         if (_view == null)
         {
             return;
+        }
+        if (IsOpen && CurrentPage == IntermissionStage.Shop)
+        {
+            _shopPage.Leave();
         }
         ClearSelection();
         HideTooltips();
@@ -277,13 +283,16 @@ public class BandolierUpgradeScreen : MonoBehaviour
         bool rewards = CurrentPage == IntermissionStage.Rewards;
         _rewards.gameObject.SetActive(rewards);
         _craftPage.gameObject.SetActive(CurrentPage == IntermissionStage.Craft);
-        _shopPage.gameObject.SetActive(CurrentPage == IntermissionStage.Shop);
+        bool shop = CurrentPage == IntermissionStage.Shop;
+        _shopPage.gameObject.SetActive(shop);
+        _heading.enabled = !shop;
+        _clearSelection.gameObject.SetActive(!shop);
         _presentation.OffersVisible = rewards && !_run.RewardsComplete;
         bool chestLayout = _presentation.OffersVisible && !_run.ChoosingModule;
         _presentation.SetChestLayout(chestLayout);
         _chest.gameObject.SetActive(chestLayout);
-        _bandolierTitle.enabled = !chestLayout;
-        LayoutStageControls(chestLayout);
+        _bandolierTitle.enabled = !shop && !chestLayout;
+        LayoutStageControls(chestLayout, shop);
         _presentation.RefreshItems();
         _coins.text = "Монеты: " + _run.Economy.Inventory.Coins;
         string title = CurrentPage switch
@@ -348,13 +357,17 @@ public class BandolierUpgradeScreen : MonoBehaviour
         }
     }
 
-    private void LayoutStageControls(bool chestLayout)
+    private void LayoutStageControls(bool chestLayout, bool shop)
     {
         RectTransform clear = (RectTransform)_clearSelection.transform;
         if (chestLayout)
         {
             SetAnchors(_instructions.rectTransform, new Vector2(0.035f, 0.79f), new Vector2(0.26f, 0.89f));
             SetAnchors(clear, new Vector2(0.025f, 0.025f), new Vector2(0.16f, 0.085f));
+        }
+        else if (shop)
+        {
+            SetAnchors(_instructions.rectTransform, new Vector2(0.27f, 0.022f), new Vector2(0.72f, 0.082f));
         }
         else
         {
@@ -378,8 +391,8 @@ public class BandolierUpgradeScreen : MonoBehaviour
         else if (CurrentPage == IntermissionStage.Shop)
         {
             _instructions.text = _shopPage.SelectedOffer != null
-                ? "Выберите гнездо для купленного патрона."
-                : "Выберите товар слева.\nПатроны справа можно менять местами.";
+                ? "Выбери гнездо в патронташе."
+                : "";
         }
         else if (_run.RewardsComplete)
         {
@@ -446,12 +459,18 @@ public class BandolierUpgradeScreen : MonoBehaviour
         }
         RectTransform canvasRect = (RectTransform)_canvas.transform;
         bool chestLayout = _presentation.ChestLayout;
+        bool shop = CurrentPage == IntermissionStage.Shop;
+        float slotHeight = chestLayout ? 0.30f : 0.62f;
+        if (shop)
+        {
+            slotHeight = 0.28f;
+        }
         RefreshOfferLayout(canvasRect.rect.size);
         for (int index = 0; index < 6; index++)
         {
             Vector2 viewport = _presentation.SlotViewportPosition(index);
             float x = (viewport.x - 0.5f) * canvasRect.rect.width;
-            float centerY = chestLayout ? viewport.y : 0.52f;
+            float centerY = chestLayout || shop ? viewport.y : 0.52f;
             _slots[index].anchoredPosition = new Vector2(x, canvasRect.rect.height * (centerY - 0.5f));
             float slotWidth = canvasRect.rect.width * 0.074f;
             if (chestLayout)
@@ -459,9 +478,9 @@ public class BandolierUpgradeScreen : MonoBehaviour
                 slotWidth = Mathf.Abs(_presentation.SlotViewportPosition(1).x
                     - _presentation.SlotViewportPosition(0).x) * canvasRect.rect.width * 0.94f;
             }
-            _slots[index].sizeDelta = new Vector2(slotWidth, canvasRect.rect.height * (chestLayout ? 0.30f : 0.62f));
+            _slots[index].sizeDelta = new Vector2(slotWidth, canvasRect.rect.height * slotHeight);
             RectTransform highlight = _triggerHighlights[index].rectTransform;
-            highlight.sizeDelta = new Vector2(_slots[index].rect.width * 1.3f, canvasRect.rect.height * (chestLayout ? 0.27f : 0.39f));
+            highlight.sizeDelta = new Vector2(_slots[index].rect.width * 1.3f, canvasRect.rect.height * (chestLayout || shop ? 0.27f : 0.39f));
             highlight.anchoredPosition = new Vector2(0, (viewport.y - centerY) * canvasRect.rect.height);
         }
     }

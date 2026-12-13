@@ -68,6 +68,7 @@ public class UpgradePresentation : MonoBehaviour
     private int _textureHeight;
     private MaterialPropertyBlock _clipProperties;
     private Mesh _moduleSurfaceMesh;
+    private bool _shopLayout;
 
     public BandolierPreview Bandolier => _bandolier;
     public Camera Camera => _camera;
@@ -145,6 +146,39 @@ public class UpgradePresentation : MonoBehaviour
             _bandolier.Scrub(0);
             _bandolier.Replay();
         }
+    }
+
+    public void SetShopLayout(bool shop)
+    {
+        if (_shopLayout == shop)
+        {
+            return;
+        }
+
+        _shopLayout = shop;
+        PositionBandolier();
+    }
+
+    private void PositionBandolier()
+    {
+        float worldHeight = _camera.orthographicSize * 2;
+        float worldWidth = worldHeight * _camera.aspect;
+        float width = worldWidth * .58f;
+        Vector3 position = new Vector3(worldWidth * .205f, 0, 0);
+        if (_shopLayout)
+        {
+            width = Mathf.Min(worldWidth * .74f, worldHeight * 1.33f);
+            position = new Vector3(0, -worldHeight * .245f, 0);
+        }
+
+        else if (ChestLayout)
+        {
+            width = Mathf.Min(worldWidth * 0.71f, 0.66f * 12.6f);
+            position = ViewportToLocal(new Vector2(0.5f, 0.27f));
+        }
+
+        _bandolier.transform.localScale = Vector3.one * (width / 12.6f);
+        _bandolier.transform.localPosition = position;
     }
 
     public Vector2 SlotViewportPosition(int index)
@@ -282,15 +316,7 @@ public class UpgradePresentation : MonoBehaviour
     private void ApplyLayout()
     {
         float worldWidth = _camera.orthographicSize * 2f * _camera.aspect;
-        float bandolierScale = worldWidth * 0.58f / 12.6f;
-        _bandolier.transform.localPosition = new Vector3(worldWidth * 0.205f, 0, 0);
-        if (ChestLayout)
-        {
-            bandolierScale = Mathf.Min(worldWidth * 0.71f / 12.6f, 0.66f);
-            _bandolier.transform.localPosition = ViewportToLocal(new Vector2(0.5f, 0.27f));
-        }
-
-        _bandolier.transform.localScale = Vector3.one * bandolierScale;
+        PositionBandolier();
         for (int index = 0; index < 3; index++)
         {
             Vector3 position = new Vector3(-worldWidth * 0.405f, 1.55f - index * 1.6f, 0);

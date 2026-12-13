@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using GameEconomy;
+using GameEconomy.Shards;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -11,6 +12,7 @@ public sealed class ShopPage : MonoBehaviour
         public ShopOffer Offer;
         public Button Button;
         public Text Label;
+        public Graphic Icon;
     }
 
     private RunDirector _run;
@@ -18,7 +20,13 @@ public sealed class ShopPage : MonoBehaviour
     private IShopService _shop;
     private RectTransform _content;
     private Text _feedback;
-    private Text _title;
+    private Image _merchant;
+    private Image _merchantBlend;
+    private readonly Sprite[] _breath = new Sprite[3];
+    private AudioSource _voice;
+    private AudioClip _chuckle;
+    private AudioClip _sigh;
+    private bool _soldThisVisit;
     private readonly List<ProductCard> _cards = new List<ProductCard>();
     private readonly CartridgeIconCache _icons = new CartridgeIconCache();
     public IShopService Service => _shop;
@@ -32,37 +40,74 @@ public sealed class ShopPage : MonoBehaviour
         _run = run;
         _selection = selection;
         _shop = run.Shop;
-        _title = IntermissionWidgets.Label(transform, "Shop assortment", new Vector2(0, 0.93f), new Vector2(1, 1), 17);
-        RectTransform viewport = IntermissionWidgets.Rect(transform, "Shop viewport", new Vector2(0, 0.02f), new Vector2(1, 0.92f));
-        viewport.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, 0.12f);
-        viewport.gameObject.AddComponent<RectMask2D>();
-        _content = IntermissionWidgets.Rect(viewport, "Shop stock", Vector2.zero, Vector2.one);
-        _content.anchorMin = new Vector2(0, 1);
-        _content.anchorMax = Vector2.one;
-        _content.pivot = new Vector2(0.5f, 1);
-        var scroll = viewport.gameObject.AddComponent<ScrollRect>();
-        scroll.viewport = viewport;
-        scroll.content = _content;
-        scroll.horizontal = false;
-        scroll.movementType = ScrollRect.MovementType.Clamped;
-        scroll.scrollSensitivity = 35;
-        _feedback = IntermissionWidgets.Label(transform, "Shop feedback", new Vector2(0, -0.07f), new Vector2(1, 0.02f), 17);
+        Image backdrop = IntermissionWidgets.Rect(transform, "Wagon backdrop", Vector2.zero, Vector2.one)
+            .gameObject.AddComponent<Image>();
+        backdrop.sprite = Resources.Load<Sprite>("Upgrades/WagonShop/Wagon");
+        backdrop.raycastTarget = false;
+        _merchant = CreateMerchantLayer("Merchant");
+        _merchantBlend = CreateMerchantLayer("Merchant breath blend");
+        _breath[0] = Resources.Load<Sprite>("Upgrades/WagonShop/Merchant2");
+        _breath[1] = Resources.Load<Sprite>("Upgrades/WagonShop/Merchant0");
+        _breath[2] = Resources.Load<Sprite>("Upgrades/WagonShop/Merchant1");
+        _merchant.sprite = _breath[0];
+        _merchantBlend.color = Color.clear;
+        _voice = _run.gameObject.AddComponent<AudioSource>();
+        _voice.playOnAwake = false;
+        _voice.ignoreListenerPause = true;
+        _chuckle = Resources.Load<AudioClip>("Upgrades/WagonShop/Chuckle");
+        _sigh = Resources.Load<AudioClip>("Upgrades/WagonShop/Sigh");
+
+        _content = IntermissionWidgets.Rect(transform, "Wagon counter stock", new Vector2(.41f, .503f), new Vector2(.83f, .702f));
+        _feedback = IntermissionWidgets.Label(transform, "Shop feedback", new Vector2(.38f, .39f), new Vector2(.80f, .448f), 18);
+        _feedback.alignment = TextAnchor.MiddleCenter;
+        _feedback.gameObject.AddComponent<Outline>().effectColor = Color.black;
+    }
+
+    private Image CreateMerchantLayer(string name)
+    {
+        Image image = IntermissionWidgets.Rect(transform, name, new Vector2(.19f, .55f), new Vector2(.43f, .91f))
+            .gameObject.AddComponent<Image>();
+        image.raycastTarget = false;
+        image.preserveAspect = true;
+        return image;
+    }
+
+    private void Update()
+    {
+        const float CycleDuration = 4;
+        float phase = Mathf.Repeat(Time.unscaledTime / CycleDuration, 1);
+        float framePosition = (1 - Mathf.Cos(phase * 2 * Mathf.PI)) * .5f * (_breath.Length - 1);
+        int frame = Mathf.Min(Mathf.FloorToInt(framePosition), _breath.Length - 2);
+        float blend = Mathf.SmoothStep(0, 1, framePosition - frame);
+        _merchant.sprite = _breath[frame];
+        _merchant.color = new Color(1, 1, 1, 1 - blend);
+        _merchantBlend.sprite = _breath[frame + 1];
+        _merchantBlend.color = new Color(1, 1, 1, blend);
     }
 
     public void Open()
     {
-        ShopVisit visit = _shop.Open(_run.Round);
-        if (!ReferenceEquals(visit, Visit))
-        {
-            BuildStock(visit);
-        }
-        Refresh();
+        Visit = _shop.Open(_run.Round);
+        _soldThisVisit = false;
+        BuildStock();
     }
 
-    private void BuildStock(ShopVisit visit)
+    public void Leave()
     {
+        if (!_soldThisVisit && _sigh != null)
+        {
+            _voice.PlayOneShot(_sigh, .36f);
+        }
+    }
+
+    private void BuildStock()
+    {
+        if (AwaitingConfirmation)
+        {
+            return;
+        }
+
         ClearSelection();
-        Visit = visit;
         foreach (Transform child in _content)
         {
             child.gameObject.SetActive(false);
@@ -70,41 +115,51 @@ public sealed class ShopPage : MonoBehaviour
         }
         _cards.Clear();
         _icons.Dispose();
-        _content.sizeDelta = new Vector2(0, visit.Offers.Count * 104);
-        _content.anchoredPosition = Vector2.zero;
-        _title.text = "Ассортимент · после волны " + visit.CompletedWave;
-        for (int index = 0; index < visit.Offers.Count; index++)
+
+        int count = Visit.Offers.Count;
+        var shardArt = Resources.Load<ShardDropSettings>(ShardDropSettings.ResourcePath);
+        for (int i = 0; i < count; i++)
         {
-            ShopOffer offer = visit.Offers[index];
-            Button button = IntermissionWidgets.Button(_content, "Shop product " + index,
-                new Vector2(0, 1), Vector2.one, "", () => SelectOffer(offer));
-            RectTransform rect = (RectTransform)button.transform;
-            rect.pivot = new Vector2(0.5f, 1);
-            rect.anchoredPosition = new Vector2(0, -index * 104);
-            rect.sizeDelta = new Vector2(0, 96);
+            ShopOffer offer = Visit.Offers[i];
+            float width = 1f / count;
+            float left = i * width;
+            Button button = IntermissionWidgets.Button(_content, "Shop product " + i,
+                new Vector2(left, 0), new Vector2(left + width, 1), "", () => SelectOffer(offer));
+            button.transition = Selectable.Transition.None;
+            var rect = (RectTransform)button.transform;
             Text label = button.GetComponentInChildren<Text>();
-            label.rectTransform.anchorMin = new Vector2(0.23f, 0.04f);
-            label.alignment = TextAnchor.MiddleLeft;
-            var card = new ProductCard { Offer = offer, Button = button, Label = label };
-            _cards.Add(card);
+            label.rectTransform.anchorMin = new Vector2(.02f, .03f);
+            label.rectTransform.anchorMax = new Vector2(.98f, .24f);
+            label.fontSize = 17;
+            label.gameObject.AddComponent<Outline>().effectColor = Color.black;
+
+            RectTransform artwork = IntermissionWidgets.Rect(rect, "Product on counter",
+                new Vector2(.15f, .27f), new Vector2(.85f, .95f));
+            Graphic icon;
             if (offer.Kind == ShopProductKind.Cartridge)
             {
                 AmmoItem preview = offer.Cartridge;
-                RawImage icon = IntermissionWidgets.Rect(rect, "Cartridge icon", new Vector2(0.01f, 0.03f),
-                    new Vector2(0.22f, 0.97f)).gameObject.AddComponent<RawImage>();
-                icon.raycastTarget = false;
-                icon.texture = _icons.Get(preview);
+                RawImage image = artwork.gameObject.AddComponent<RawImage>();
+                image.texture = _icons.Get(preview);
+                icon = image;
                 button.gameObject.AddComponent<TooltipTrigger>().Bind(() => AmmoTooltipContent.Create(preview));
             }
             else
             {
-                Text icon = IntermissionWidgets.Label(rect, "Shard grade", new Vector2(0.02f, 0.14f),
-                    new Vector2(0.22f, 0.86f), 24, offer.Shard.Grade.ToString());
-                icon.alignment = TextAnchor.MiddleCenter;
-                icon.color = IntermissionWidgets.Gold;
+                Image image = artwork.gameObject.AddComponent<Image>();
+                image.sprite = shardArt.GetIcon(offer.Shard.Kind);
+                image.preserveAspect = true;
+                icon = image;
                 button.gameObject.AddComponent<TooltipTrigger>().Bind(() => CraftingPage.ShardTooltip(offer.Shard));
             }
+            icon.raycastTarget = false;
+            Shadow shadow = artwork.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(.09f, .045f, .026f, .75f);
+            shadow.effectDistance = new Vector2(4, -5);
+            _cards.Add(new ProductCard { Offer = offer, Button = button, Label = label, Icon = icon });
         }
+        Changed?.Invoke();
+        Refresh();
     }
 
     public void SelectOffer(ShopOffer offer)
@@ -173,7 +228,11 @@ public sealed class ShopPage : MonoBehaviour
         _feedback.color = result.Succeeded ? IntermissionWidgets.Gold : new Color(1, 0.48f, 0.35f);
         if (result.Succeeded)
         {
-            GameAudio.Play(SoundCue.Select);
+            _soldThisVisit = true;
+            if (_chuckle != null)
+            {
+                _voice.PlayOneShot(_chuckle, .62f);
+            }
         }
         Changed?.Invoke();
     }
@@ -193,16 +252,25 @@ public sealed class ShopPage : MonoBehaviour
         foreach (ProductCard card in _cards)
         {
             ShopOffer offer = card.Offer;
-            string name = offer.Kind == ShopProductKind.Cartridge ? offer.Cartridge.Name
-                : "Осколок: " + CraftingPage.ShardName(offer.Shard.Kind) + " · " + offer.Shard.Grade + " ×" + offer.Quantity;
-            string rarity = offer.Kind == ShopProductKind.Cartridge ? AmmoItem.RarityName(offer.Cartridge.Rarity) : "Для крафта";
-            card.Label.text = name + "\n" + rarity + " · " + (offer.Purchased ? "ПРОДАНО" : offer.Price + " монет");
-            card.Button.interactable = !offer.Purchased;
-            IntermissionWidgets.Select(card.Button, ReferenceEquals(SelectedOffer, offer));
-            if (offer.Kind == ShopProductKind.Cartridge && !offer.Purchased)
+            string price = offer.Price + " монет";
+            if (offer.Kind == ShopProductKind.Shard)
             {
-                card.Label.color = AmmoItem.RarityColor(offer.Cartridge.Rarity);
+                price = $"{offer.Shard.Grade} · {price}";
+                if (offer.Quantity > 1)
+                {
+                    price = $"×{offer.Quantity} · {price}";
+                }
             }
+
+            card.Label.text = offer.Purchased ? "Продано" : price;
+            card.Label.color = offer.Kind == ShopProductKind.Cartridge && !offer.Purchased
+                ? AmmoItem.RarityColor(offer.Cartridge.Rarity)
+                : IntermissionWidgets.Paper;
+            card.Button.interactable = !offer.Purchased;
+            card.Button.GetComponent<Image>().color = ReferenceEquals(SelectedOffer, offer)
+                ? new Color(.92f, .54f, .19f, .26f)
+                : Color.clear;
+            card.Icon.color = offer.Purchased ? new Color(1, 1, 1, .32f) : Color.white;
         }
     }
 
