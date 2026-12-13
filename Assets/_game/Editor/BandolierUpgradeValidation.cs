@@ -1,6 +1,8 @@
 using System;
+using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -23,7 +25,6 @@ public static class BandolierUpgradeValidation
     public static void Run()
     {
         _artifactFolder = ".utmp/Artifacts/upgrade-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
-        UpgradeAssetsAuthoring.BuildAssets();
         EditorSceneManager.OpenScene("Assets/_game/Scenes/Game.unity");
         _originalOptionsEnabled = EditorSettings.enterPlayModeOptionsEnabled;
         _originalOptions = EditorSettings.enterPlayModeOptions;
@@ -39,7 +40,7 @@ public static class BandolierUpgradeValidation
         try
         {
             EditorApplication.QueuePlayerLoopUpdate();
-            Require(EditorApplication.timeSinceStartup - _started < 180, "Upgrade test timed out at phase " + _phase);
+            Require(EditorApplication.timeSinceStartup - _started < 180, "Upgrade test timed out at phase " + _phase + ", run phase: " + RunDirector.Instance?.Phase);
             if (!Application.isPlaying)
             {
                 return;
@@ -57,6 +58,17 @@ public static class BandolierUpgradeValidation
             _screen = RunUI.Instance.UpgradeScreen;
             if (_phase == 0)
             {
+                if (run.Phase == RunPhase.Overworld)
+                {
+                    // Enter the regular reward stage without depending on the randomly generated route.
+                    var stage = typeof(RunDirector).GetMethod("PlayRouteStage", BindingFlags.Instance | BindingFlags.NonPublic);
+                    IEnumerator rewards = (IEnumerator)stage.Invoke(run, new object[] { WaveSettings.IntermissionStage.Rewards });
+                    run.StopAllCoroutines();
+                    typeof(RunDirector).GetProperty(nameof(RunDirector.Round)).SetValue(run, 1);
+                    GameObject.Find("Overworld")?.SetActive(false);
+                    run.StartCoroutine(rewards);
+                    return;
+                }
                 if (!run.AwaitingReward)
                 {
                     Time.timeScale = 8;
@@ -67,12 +79,24 @@ public static class BandolierUpgradeValidation
                     return;
                 }
                 Require(!run.ChoosingModule && _screen.IsOpen && Time.timeScale == 0, "Expected paused bullet upgrade stage");
+                Require(_screen.Presentation.ChestLayout, "Cartridge stage did not open the chest layout");
+                Require(Resources.Load<Sprite>("Upgrades/RewardChestBase") != null
+                    && Resources.Load<Sprite>("Upgrades/RewardChestLid") != null, "Chest sprites failed to import");
                 _phaseStarted = Time.unscaledTime;
                 _phase = 1;
             }
             else if (_phase == 1 && Time.unscaledTime - _phaseStarted > 1.8f)
             {
                 Require(_screen.Presentation.Bandolier.Progress > 0.99f, "Bandolier did not unroll while paused");
+                Vector2 left = _screen.Presentation.OfferViewportPosition(0);
+                Vector2 center = _screen.Presentation.OfferViewportPosition(1);
+                Vector2 right = _screen.Presentation.OfferViewportPosition(2);
+                Require(left.x < center.x && center.x < right.x
+                    && left.y > UpgradePresentation.ChestMouth.y && right.y > UpgradePresentation.ChestMouth.y
+                    && _screen.Presentation.SlotViewportPosition(0).y < UpgradePresentation.ChestMouth.y,
+                    "Cartridges and bandolier did not settle on opposite sides of the chest");
+                Require(GameObject.Find("Upgrade offer 1").GetComponent<Button>().IsInteractable(),
+                    "Offer was not clickable after revealing");
                 Capture("upgrades-bullets.png");
                 AmmoItem first = run.Drum.Cartridges[0];
                 AmmoItem module = run.Drum.Sockets[0];
@@ -114,6 +138,7 @@ public static class BandolierUpgradeValidation
                 Require(ReferenceEquals(run.Drum.Cartridges[0], _expectedReward), "Bullet reward not installed");
                 Require(run.AwaitingReward && run.ChoosingModule && _screen.IsOpen && Time.timeScale == 0,
                     "Bullet confirmation closed the upgrade screen or resumed combat");
+                Require(!_screen.Presentation.ChestLayout, "Module stage kept the chest open");
                 Require(_screen.Presentation.Bandolier.Progress > 0.99f, "Module stage restarted the opening animation");
                 AmmoItem installed = run.Drum.Cartridges[0];
                 Click("Upgrade slot 1");
@@ -139,7 +164,7 @@ public static class BandolierUpgradeValidation
                 {
                     Click("Next wave");
                 }
-                Require(!run.AwaitingReward && !_screen.IsOpen && Time.timeScale == 1, "Next wave did not close intermission");
+                Require(!run.AwaitingReward && !_screen.IsOpen, "Continuing did not close intermission");
                 Require(!run.SwapRewardCartridges(0, 1), "Rearranging is allowed outside the upgrade screen");
                 Debug.Log("BANDOLIER_UPGRADE_VALIDATION_PASSED: unscaled unroll, lift, swaps, spin, both selection orders, cancel, confirmation, stages and stacked tooltips");
                 Finish();
@@ -166,6 +191,16 @@ public static class BandolierUpgradeValidation
         canvas.worldCamera = camera;
         canvas.planeDistance = 1;
         camera.targetTexture = texture;
+        int originalMask = camera.cullingMask;
+        // The covered arena disables camera layers. Include the canvas temporarily for offscreen capture.
+        const int captureLayer = 31;
+        Transform[] canvasNodes = canvas.GetComponentsInChildren<Transform>(true);
+        int[] originalLayers = canvasNodes.Select(node => node.gameObject.layer).ToArray();
+        foreach (Transform node in canvasNodes)
+        {
+            node.gameObject.layer = captureLayer;
+        }
+        camera.cullingMask = 1 << captureLayer;
         Canvas.ForceUpdateCanvases();
         // Capture uses a different framebuffer from the editor's Game View.
         _screen.Presentation.RenderNow(1280, 720);
@@ -187,6 +222,11 @@ public static class BandolierUpgradeValidation
         File.WriteAllBytes(_artifactFolder + "/" + name, capture.EncodeToPNG());
         RenderTexture.active = null;
         camera.targetTexture = null;
+        camera.cullingMask = originalMask;
+        for (int index = 0; index < canvasNodes.Length; index++)
+        {
+            canvasNodes[index].gameObject.layer = originalLayers[index];
+        }
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         UnityEngine.Object.Destroy(capture);
         UnityEngine.Object.Destroy(texture);

@@ -11,6 +11,10 @@ public class BandolierUpgradeScreen : MonoBehaviour
     private RectTransform _view;
     private RectTransform _confirmation;
     private Text _heading;
+    private Text _bandolierTitle;
+    private RewardChestView _chest;
+    private readonly Button[] _offerButtons = new Button[3];
+    private readonly CanvasGroup[] _offerGroups = new CanvasGroup[3];
     private Text _instructions;
     private Text _confirmationText;
     private readonly Text[] _offerLabels = new Text[3];
@@ -31,6 +35,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
     private Text _coins;
     private Text _confirmLabel;
     private Button _nextWave;
+    private Button _clearSelection;
     public IntermissionStage CurrentPage { get; private set; }
     public CraftingPage CraftPage => _craftPage;
     public ShopPage ShopPage => _shopPage;
@@ -53,8 +58,13 @@ public class BandolierUpgradeScreen : MonoBehaviour
             new Color(0.065f, 0.046f, 0.033f, 1));
         _view.gameObject.AddComponent<UpgradeTextMotionScope>();
         _heading = Label(_view, "Upgrade title", new Vector2(0.035f, 0.87f), new Vector2(0.72f, 0.965f), 27);
-        Label(_view, "Bandolier title", new Vector2(0.43f, 0.79f), new Vector2(0.97f, 0.86f), 20).text = "ВАШ ПАТРОНТАШ";
+        _bandolierTitle = Label(_view, "Bandolier title", new Vector2(0.43f, 0.79f), new Vector2(0.97f, 0.86f), 20);
+        _bandolierTitle.text = "ВАШ ПАТРОНТАШ";
         _rewards = Rect(_view, "Rewards page", Vector2.zero, Vector2.one);
+        RectTransform chestRoot = Rect(_rewards, "Reward chest", UpgradePresentation.ChestMouth,
+            UpgradePresentation.ChestMouth);
+        _chest = chestRoot.gameObject.AddComponent<RewardChestView>();
+        _chest.Initialize();
         _rewardsDone = Label(_rewards, "Rewards complete", new Vector2(0.035f, 0.35f), new Vector2(0.37f, 0.7f), 23);
         _rewardsDone.text = "Награды получены";
         for (int index = 0; index < 3; index++)
@@ -63,6 +73,8 @@ public class BandolierUpgradeScreen : MonoBehaviour
             float bottom = 0.605f - index * 0.22f;
             Button button = Button(_rewards, "Upgrade offer " + (index + 1), new Vector2(0.025f, bottom),
                 new Vector2(0.36f, bottom + 0.195f), () => _selection.SelectOffer(offer));
+            _offerButtons[index] = button;
+            _offerGroups[index] = button.gameObject.AddComponent<CanvasGroup>();
             _offerPanels[index] = button.GetComponent<Image>();
             _offerOutlines[index] = button.gameObject.AddComponent<Outline>();
             _offerOutlines[index].effectColor = Gold;
@@ -97,8 +109,8 @@ public class BandolierUpgradeScreen : MonoBehaviour
             number.color = Gold;
         }
         _instructions = Label(_view, "Upgrade instructions", new Vector2(0.41f, 0.065f), new Vector2(0.97f, 0.19f), 16);
-        Button clear = Button(_view, "Clear upgrade selection", new Vector2(0.025f, 0.07f), new Vector2(0.36f, 0.13f), ClearSelection);
-        Text clearLabel = Label(clear.transform, "Label", Vector2.zero, Vector2.one, 16);
+        _clearSelection = Button(_view, "Clear upgrade selection", new Vector2(0.025f, 0.07f), new Vector2(0.36f, 0.13f), ClearSelection);
+        Text clearLabel = Label(_clearSelection.transform, "Label", Vector2.zero, Vector2.one, 16);
         clearLabel.text = "Снять выбор · Esc";
         clearLabel.alignment = TextAnchor.MiddleCenter;
         BuildPages();
@@ -213,6 +225,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
         HideTooltips();
         UpdateTriggerHighlights(CartridgeUiGlow.TriggerFadeSeconds);
         _view.gameObject.SetActive(false);
+        _presentation.SetChestLayout(false);
         _presentation.gameObject.SetActive(false);
     }
 
@@ -266,6 +279,11 @@ public class BandolierUpgradeScreen : MonoBehaviour
         _craftPage.gameObject.SetActive(CurrentPage == IntermissionStage.Craft);
         _shopPage.gameObject.SetActive(CurrentPage == IntermissionStage.Shop);
         _presentation.OffersVisible = rewards && !_run.RewardsComplete;
+        bool chestLayout = _presentation.OffersVisible && !_run.ChoosingModule;
+        _presentation.SetChestLayout(chestLayout);
+        _chest.gameObject.SetActive(chestLayout);
+        _bandolierTitle.enabled = !chestLayout;
+        LayoutStageControls(chestLayout);
         _presentation.RefreshItems();
         _coins.text = "Монеты: " + _run.Economy.Inventory.Coins;
         string title = CurrentPage switch
@@ -297,6 +315,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
         }
         RefreshInstructions();
         RefreshConfirmation();
+        RefreshLayout();
     }
 
     private void RefreshRewards()
@@ -315,16 +334,43 @@ public class BandolierUpgradeScreen : MonoBehaviour
                 continue;
             }
             AmmoItem item = _run.Offers[index];
-            _offerLabels[index].text = item.Name + "\n" + AmmoItem.RarityName(item.Rarity) + "\n" + item.Properties.Description();
+            _offerLabels[index].text = _presentation.ChestLayout ? item.Name : item.Name + "\n" + AmmoItem.RarityName(item.Rarity) + "\n" + item.Properties.Description();
             _offerLabels[index].color = AmmoItem.RarityColor(item.Rarity);
-            _offerOutlines[index].enabled = _selection.Offer == index;
-            _offerPanels[index].color = _selection.Offer == index
+            bool selected = _selection.Offer == index;
+            _offerOutlines[index].enabled = selected && !_presentation.ChestLayout;
+            _offerPanels[index].color = selected
                 ? new Color(0.26f, 0.18f, 0.1f, 1) : new Color(0.13f, 0.095f, 0.07f, 1);
+            if (_presentation.ChestLayout)
+            {
+                _offerPanels[index].color = Color.clear;
+                _offerLabels[index].color = selected ? Gold : AmmoItem.RarityColor(item.Rarity);
+            }
+        }
+    }
+
+    private void LayoutStageControls(bool chestLayout)
+    {
+        RectTransform clear = (RectTransform)_clearSelection.transform;
+        if (chestLayout)
+        {
+            SetAnchors(_instructions.rectTransform, new Vector2(0.035f, 0.79f), new Vector2(0.26f, 0.89f));
+            SetAnchors(clear, new Vector2(0.025f, 0.025f), new Vector2(0.16f, 0.085f));
+        }
+        else
+        {
+            SetAnchors(_instructions.rectTransform, new Vector2(0.41f, 0.065f), new Vector2(0.97f, 0.19f));
+            SetAnchors(clear, new Vector2(0.025f, 0.07f), new Vector2(0.36f, 0.13f));
         }
     }
 
     private void RefreshInstructions()
     {
+        if (_presentation.ChestLayout)
+        {
+            _instructions.text = _selection.Offer >= 0 ? "???????? ?????? ??? ?????? ???????." : "";
+            return;
+        }
+
         if (CurrentPage == IntermissionStage.Craft)
         {
             _instructions.text = "Осколок → патрон или модуль → новое свойство.\nСнимите выбор, чтобы переставлять патроны.";
@@ -399,16 +445,73 @@ public class BandolierUpgradeScreen : MonoBehaviour
             return;
         }
         RectTransform canvasRect = (RectTransform)_canvas.transform;
+        bool chestLayout = _presentation.ChestLayout;
+        RefreshOfferLayout(canvasRect.rect.size);
         for (int index = 0; index < 6; index++)
         {
             Vector2 viewport = _presentation.SlotViewportPosition(index);
             float x = (viewport.x - 0.5f) * canvasRect.rect.width;
-            _slots[index].anchoredPosition = new Vector2(x, canvasRect.rect.height * 0.02f);
-            _slots[index].sizeDelta = new Vector2(canvasRect.rect.width * 0.074f, canvasRect.rect.height * 0.62f);
+            float centerY = chestLayout ? viewport.y : 0.52f;
+            _slots[index].anchoredPosition = new Vector2(x, canvasRect.rect.height * (centerY - 0.5f));
+            float slotWidth = canvasRect.rect.width * 0.074f;
+            if (chestLayout)
+            {
+                slotWidth = Mathf.Abs(_presentation.SlotViewportPosition(1).x
+                    - _presentation.SlotViewportPosition(0).x) * canvasRect.rect.width * 0.94f;
+            }
+            _slots[index].sizeDelta = new Vector2(slotWidth, canvasRect.rect.height * (chestLayout ? 0.30f : 0.62f));
             RectTransform highlight = _triggerHighlights[index].rectTransform;
-            highlight.sizeDelta = new Vector2(_slots[index].rect.width * 1.3f, canvasRect.rect.height * 0.39f);
-            highlight.anchoredPosition = new Vector2(0, (viewport.y - 0.52f) * canvasRect.rect.height);
+            highlight.sizeDelta = new Vector2(_slots[index].rect.width * 1.3f, canvasRect.rect.height * (chestLayout ? 0.27f : 0.39f));
+            highlight.anchoredPosition = new Vector2(0, (viewport.y - centerY) * canvasRect.rect.height);
         }
+    }
+
+    private void RefreshOfferLayout(Vector2 canvasSize)
+    {
+        if (CurrentPage != IntermissionStage.Rewards || _run.RewardsComplete)
+        {
+            return;
+        }
+
+        bool chestLayout = _presentation.ChestLayout;
+        if (chestLayout)
+        {
+            _chest.Draw(_presentation.RevealTime, canvasSize.y, canvasSize.x);
+        }
+        for (int index = 0; index < _offerButtons.Length; index++)
+        {
+            RectTransform button = (RectTransform)_offerButtons[index].transform;
+            RectTransform label = _offerLabels[index].rectTransform;
+            if (chestLayout)
+            {
+                float reveal = _presentation.OfferReveal(index);
+                Vector2 center = _presentation.OfferViewportPosition(index);
+                Vector2 halfSize = new Vector2(0.075f, 0.105f);
+                SetAnchors(button, center - halfSize, center + halfSize);
+                SetAnchors(label, new Vector2(-0.2f, 0.98f), new Vector2(1.2f, 1.22f));
+                _offerLabels[index].alignment = TextAnchor.MiddleCenter;
+                _offerGroups[index].alpha = Mathf.SmoothStep(0, 1, (reveal - 0.55f) / 0.45f);
+                _offerGroups[index].blocksRaycasts = reveal >= 0.85f;
+                _offerButtons[index].interactable = reveal >= 0.85f;
+            }
+            else
+            {
+                float bottom = 0.605f - index * 0.22f;
+                SetAnchors(button, new Vector2(0.025f, bottom), new Vector2(0.36f, bottom + 0.195f));
+                SetAnchors(label, new Vector2(0.43f, 0.07f), new Vector2(0.97f, 0.93f));
+                _offerLabels[index].alignment = TextAnchor.UpperLeft;
+                _offerGroups[index].alpha = 1;
+                _offerGroups[index].blocksRaycasts = true;
+                _offerButtons[index].interactable = true;
+            }
+        }
+    }
+
+    private static void SetAnchors(RectTransform rect, Vector2 min, Vector2 max)
+    {
+        rect.anchorMin = min;
+        rect.anchorMax = max;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
     }
 
     private RectTransform Rect(Transform parent, string name, Vector2 min, Vector2 max)
