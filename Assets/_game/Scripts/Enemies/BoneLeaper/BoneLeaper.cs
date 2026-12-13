@@ -162,6 +162,10 @@ public sealed class BoneLeaper : EnemyBehaviour
         direction.y = 0;
         _jumpEnd = _target.position - direction.normalized * _settings.ApproachStopDistance;
         _jumpEnd.y = _jumpStart.y;
+        if (StaticShooterStage.Instance != null)
+        {
+            _jumpEnd = StaticShooterStage.Instance.AttackLinePoint(_jumpStart);
+        }
         SetState(BoneLeaperState.Leaping);
     }
 
@@ -182,10 +186,14 @@ public sealed class BoneLeaper : EnemyBehaviour
 
     private void AdvanceMelee(float deltaTime)
     {
-        if (GroundDistance(_target.position) > _settings.ContactDistance)
+        if (!IsInContactRange())
         {
             Vector3 destination = _target.position;
             destination.y = transform.position.y;
+            if (StaticShooterStage.Instance != null)
+            {
+                destination = StaticShooterStage.Instance.AttackLinePoint(transform.position);
+            }
             transform.position = Vector3.MoveTowards(transform.position, destination,
                 _settings.RunSpeed * _owner.MovementSpeedMultiplier * deltaTime);
             return;
@@ -202,10 +210,18 @@ public sealed class BoneLeaper : EnemyBehaviour
         {
             _health = _target.GetComponent<PlayerHealth>();
         }
-        if (_health != null && GroundDistance(_target.position) <= _settings.ContactDistance)
+        if (_health != null && IsInContactRange())
         {
             _health.TryTakeDamage(damage);
         }
+    }
+
+    private bool IsInContactRange()
+    {
+        StaticShooterStage stage = StaticShooterStage.Instance;
+        return stage != null
+            ? stage.IsAtAttackLine(transform.position)
+            : GroundDistance(_target.position) <= _settings.ContactDistance;
     }
 
     private float GroundDistance(Vector3 point)

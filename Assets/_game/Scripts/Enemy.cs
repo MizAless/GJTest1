@@ -235,6 +235,13 @@ public class Enemy : MonoBehaviour
             return;
         }
 
+        StaticShooterStage stage = StaticShooterStage.Instance;
+        if (stage != null)
+        {
+            transform.position = Vector3.MoveTowards(transform.position, stage.AttackLinePoint(transform.position), movement);
+            return;
+        }
+
         if (Vector3.Distance(transform.position, _player.position) > 0.65f)
         {
             transform.position = Vector3.MoveTowards(transform.position, _player.position, movement);
@@ -243,7 +250,11 @@ public class Enemy : MonoBehaviour
 
     private void TryContactAttack()
     {
-        if (Frozen || Time.time < _nextContactAttack || (_player.position - transform.position).sqrMagnitude > 0.8f * 0.8f)
+        StaticShooterStage stage = StaticShooterStage.Instance;
+        bool inRange = stage != null
+            ? stage.IsAtAttackLine(transform.position)
+            : (_player.position - transform.position).sqrMagnitude <= 0.8f * 0.8f;
+        if (Frozen || Time.time < _nextContactAttack || !inRange)
         {
             return;
         }

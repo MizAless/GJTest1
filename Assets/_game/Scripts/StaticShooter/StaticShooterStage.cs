@@ -13,8 +13,14 @@ public sealed class StaticShooterStage : MonoBehaviour
     [SerializeField, Range(0f, 35f)] private float _yawLimit = 19f;
     [SerializeField, Range(0f, 25f)] private float _pitchLimit = 12f;
 
+    [Header("Enemy attack line")]
+    [SerializeField, Min(0.1f)] private float _attackLineDistance = 1.35f;
+    [SerializeField, Min(0.1f)] private float _attackLineHalfWidth = 2.2f;
+    private const float AttackLineTolerance = 0.06f;
+
     private Camera _camera;
     private Quaternion _cameraRestRotation;
+    private float _cameraRestFov;
     private GunslingerVisual _character;
     private Vector2 _shoulderLook;
     private bool _shoulderAim;
@@ -32,7 +38,7 @@ public sealed class StaticShooterStage : MonoBehaviour
     private Sprite _leftForeground;
     private Sprite _rightForeground;
     public Transform GroundSurface { get; private set; }
-    public bool AutoAim => _autoAim && !_shoulderAim;
+    public bool AutoAim => _autoAim;
     public Sprite EnemySprite => _art.Enemy;
     public Vector3 ShotOrigin => _weapon.Muzzle.position;
     public RevolverVisual Weapon => _weapon;
@@ -89,6 +95,7 @@ public sealed class StaticShooterStage : MonoBehaviour
         }
         _cameraRestPosition = _camera.transform.position;
         _cameraRestRotation = _camera.transform.rotation;
+        _cameraRestFov = _camera.fieldOfView;
         _shooter = FindAnyObjectByType<Shooter>();
         _shooter.transform.position = new Vector3(0, 0, -5);
         foreach (Collider2D collider in _shooter.GetComponents<Collider2D>())
@@ -104,6 +111,53 @@ public sealed class StaticShooterStage : MonoBehaviour
         CollectionTarget.localPosition = new Vector3(0.3f, 0.6f, 0);
         _character = _hero.GetComponent<GunslingerVisual>();
         _weapon = Instantiate(_art.RevolverPrefab, _character.WeaponSocket, false).GetComponent<RevolverVisual>();
+        SetShoulderAim(true);
+    }
+
+    private void Start()
+    {
+        CreateAttackLine();
+    }
+
+    internal Vector3 AttackLinePoint(Vector3 enemyPosition)
+    {
+        Vector3 player = _shooter.transform.position;
+        float x = Mathf.Clamp(enemyPosition.x, player.x - _attackLineHalfWidth, player.x + _attackLineHalfWidth);
+        return new Vector3(x, enemyPosition.y, player.z + _attackLineDistance);
+    }
+
+    internal bool IsAtAttackLine(Vector3 enemyPosition)
+    {
+        return (AttackLinePoint(enemyPosition) - enemyPosition).sqrMagnitude <= AttackLineTolerance * AttackLineTolerance;
+    }
+
+    private void CreateAttackLine()
+    {
+        const int pointCount = 25;
+        var marker = new GameObject("Enemy attack line", typeof(LineRenderer));
+        marker.transform.SetParent(transform, false);
+        LineRenderer line = marker.GetComponent<LineRenderer>();
+        line.sharedMaterial = _hero.GetComponentInChildren<SpriteRenderer>().sharedMaterial;
+        line.positionCount = pointCount;
+        line.startWidth = 0.045f;
+        line.endWidth = 0.045f;
+        line.startColor = new Color(1f, 0.59f, 0.25f, 0.78f);
+        line.endColor = line.startColor;
+        line.sortingOrder = -280;
+        Collider ground = GroundSurface.GetComponent<Collider>();
+
+        Vector3 center = AttackLinePoint(_shooter.transform.position);
+        for (int i = 0; i < pointCount; i++)
+        {
+            float x = Mathf.Lerp(-_attackLineHalfWidth, _attackLineHalfWidth, i / (pointCount - 1f));
+            Vector3 point = center + Vector3.right * x;
+            if (ground != null && ground.Raycast(new Ray(point + Vector3.up * 3f, Vector3.down), out RaycastHit hit, 6f))
+            {
+                point.y = hit.point.y;
+            }
+
+            line.SetPosition(i, point + Vector3.up * 0.045f);
+        }
     }
 
     public static void ConfigureCamera(Camera camera)
@@ -222,8 +276,7 @@ public sealed class StaticShooterStage : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.F))
         {
-            SetShoulderAim(false);
-            _autoAim = !_autoAim;
+            SetAutoAim(!_autoAim);
         }
 
         bool captureMouse = combat && _shoulderAim && !IsInspectingHud && Application.isFocused;
@@ -240,9 +293,9 @@ public sealed class StaticShooterStage : MonoBehaviour
 
         Cursor.visible = !combat || IsInspectingHud || !Application.isFocused;
 
-        if (captureMouse && wasLocked)
+        if (captureMouse && wasLocked && FindAutoTarget() == null)
         {
-            UpdateShoulderLook();
+            ReadShoulderInput();
         }
     }
 
@@ -254,6 +307,8 @@ public sealed class StaticShooterStage : MonoBehaviour
         }
 
         _shoulderAim = enabled;
+        // The extra vertical coverage keeps the nearby ground line in view.
+        _camera.fieldOfView = enabled ? Mathf.Max(_cameraRestFov, 66f) : _cameraRestFov;
         _shoulderLook = Vector2.zero;
         _look = Vector2.zero;
         _autoReticlePosition = null;
@@ -261,13 +316,17 @@ public sealed class StaticShooterStage : MonoBehaviour
         _character.SetShoulderPose(enabled, Vector2.zero);
     }
 
-    private void UpdateShoulderLook()
+    private void ReadShoulderInput()
     {
         _shoulderLook.x = Mathf.Clamp(_shoulderLook.x + Input.GetAxisRaw("Mouse X") * _mouseLookSensitivity,
             -_yawLimit, _yawLimit);
         _shoulderLook.y = Mathf.Clamp(_shoulderLook.y - Input.GetAxisRaw("Mouse Y") * _mouseLookSensitivity,
             -_pitchLimit, _pitchLimit);
+        ApplyShoulderLook();
+    }
 
+    private void ApplyShoulderLook()
+    {
         // Orbit around the stationary hero so the shoulder keeps its place in the frame.
         Quaternion turn = Quaternion.Euler(_shoulderLook.y, _shoulderLook.x, 0f);
         Vector3 offset = _cameraRestPosition - _hero.position;
@@ -295,7 +354,19 @@ public sealed class StaticShooterStage : MonoBehaviour
 
         if (_shoulderAim)
         {
-            _weapon.AimAt(AimPoint, _camera.transform.up);
+            Enemy shoulderTarget = combat ? FindAutoTarget() : null;
+            Vector3 aimPoint;
+            if (shoulderTarget != null)
+            {
+                aimPoint = shoulderTarget.AimPosition;
+                CenterShoulderCamera(aimPoint);
+            }
+            else
+            {
+                aimPoint = AimPoint;
+            }
+
+            _weapon.AimAt(aimPoint, _camera.transform.up);
             _weapon.UpdatePose(Time.unscaledDeltaTime);
             return;
         }
@@ -344,6 +415,18 @@ public sealed class StaticShooterStage : MonoBehaviour
         }
     }
 
+    private void CenterShoulderCamera(Vector3 target)
+    {
+        Vector3 restDirection = Quaternion.Inverse(_cameraRestRotation) * (target - _cameraRestPosition);
+        _shoulderLook.x = Mathf.Clamp(Mathf.Atan2(restDirection.x, restDirection.z) * Mathf.Rad2Deg,
+            -_yawLimit, _yawLimit);
+        float horizontal = new Vector2(restDirection.x, restDirection.z).magnitude;
+        _shoulderLook.y = Mathf.Clamp(-Mathf.Atan2(restDirection.y, horizontal) * Mathf.Rad2Deg,
+            -_pitchLimit, _pitchLimit);
+        ApplyShoulderLook();
+        _camera.transform.rotation = Quaternion.LookRotation(target - _camera.transform.position, Vector3.up);
+    }
+
     private Enemy FindAutoTarget()
     {
         return AutoAim ? _shooter.GetNearestEnemy() : null;
@@ -384,14 +467,14 @@ public sealed class StaticShooterStage : MonoBehaviour
         string aimLabel = _autoAim ? "F ? ?????????????" : "F ? ?????? ??????";
         if (_shoulderAim)
         {
-            aimLabel = "V ? ??-?? ?????   Alt ? ??????";
+            aimLabel += "   V ? ???   Alt ? ??????";
         }
         else
         {
             aimLabel += "   V ? ??-?? ?????";
         }
 
-        GUI.Label(new Rect(Screen.width - 400, 42, 380, 35), aimLabel, text);
+        GUI.Label(new Rect(Screen.width - 480, 42, 460, 35), aimLabel, text);
         Vector2 screenPosition = _shoulderAim
             ? _camera.pixelRect.center
             : _autoReticlePosition ?? (Vector2)Input.mousePosition;
