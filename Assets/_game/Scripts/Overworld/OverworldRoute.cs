@@ -41,93 +41,148 @@ internal sealed class OverworldRoute
     public OverworldRoute(int seed)
     {
         _random = new System.Random(seed);
-        Node previous = null;
-        Node campfire = null;
+        var previous = new List<Node>();
+        int earlyCampfire = _random.Next(1, 3);
+        int lateCampfire = GameScript.WaveCount - _random.Next(1, 3);
         for (int wave = 1; wave <= GameScript.WaveCount; wave++)
         {
             bool final = wave == GameScript.WaveCount;
-            RouteActivity battle = RouteActivity.Battle;
-            if (final)
+            RouteActivity battle = final ? RouteActivity.Boss : RouteActivity.Battle;
+            if (wave > 1 && !final)
             {
-                battle = RouteActivity.Boss;
-            }
-            else if (wave > 1)
-            {
-                battle = (RouteActivity)_random.Next(3);
+                battle = RandomBattle();
             }
 
             Node encounter = Add(battle, wave);
-            previous?.Next.Add(encounter);
-            campfire?.Next.Add(encounter);
-            campfire = null;
+            Connect(previous, encounter);
             if (final)
             {
                 break;
             }
 
             LastColumn++;
-            previous = AddIntermission(encounter, wave);
-            if (wave % 2 == 0)
-            {
-                campfire = Add(RouteActivity.Campfire, wave, 1);
-                previous.Next.Add(campfire);
-                LastColumn++;
-            }
+            bool campfire = wave == earlyCampfire || wave == lateCampfire;
+            previous = AddIntermission(encounter, wave, campfire);
         }
     }
 
-    private Node AddIntermission(Node previous, int wave)
+    private List<Node> AddIntermission(Node encounter, int wave, bool campfire)
     {
-        var stages = new List<WaveSettings.IntermissionStage>(GameScript.Settings.GetWave(wave).StagesAfterWave);
-        if (stages.Remove(WaveSettings.IntermissionStage.Rewards))
+        var upgrades = new List<RouteActivity>();
+        foreach (WaveSettings.IntermissionStage stage in GameScript.Settings.GetWave(wave).StagesAfterWave)
         {
-            Node rewards = Add(RouteActivity.Rewards, wave);
-            previous.Next.Add(rewards);
-            previous = rewards;
+            RouteActivity activity = Service(stage);
+            if (!upgrades.Contains(activity))
+            {
+                upgrades.Add(activity);
+            }
+        }
+
+        if (upgrades.Count == 0)
+        {
+            return new List<Node> { encounter };
+        }
+
+        RouteActivity? shared = null;
+        if (!campfire && upgrades.Count > 1)
+        {
+            int service = upgrades.FindIndex(activity => activity != RouteActivity.Rewards);
+            if (upgrades.Count > 2 && _random.Next(2) == 0)
+            {
+                service = upgrades.FindLastIndex(activity => activity != RouteActivity.Rewards);
+            }
+            shared = upgrades[service];
+            upgrades.RemoveAt(service);
+        }
+
+        Node fork = encounter;
+        if (shared.HasValue && _random.Next(2) == 0)
+        {
+            fork = Add(shared.Value, wave);
+            encounter.Next.Add(fork);
+            LastColumn++;
+            shared = null;
+        }
+
+        RouteActivity risk = _random.Next(2) == 0 ? RouteActivity.FastBattle : RouteActivity.EliteBattle;
+        var choices = new List<RouteActivity> { campfire ? RouteActivity.Campfire : risk };
+        choices.Add(TakeRandomUpgrade(upgrades));
+        if (upgrades.Count > 0 && _random.Next(2) == 0)
+        {
+            choices.Add(TakeRandomUpgrade(upgrades));
+        }
+
+        var exits = new List<Node>();
+        int laneDirection = _random.Next(2) == 0 ? -1 : 1;
+        for (int index = 0; index < choices.Count; index++)
+        {
+            RouteActivity activity = choices[index];
+            int lane = GetLane(index, choices.Count) * laneDirection;
+            bool extraBattle = activity == risk;
+            Node branch = Add(activity, wave, lane, extraBattle);
+            fork.Next.Add(branch);
+            exits.Add(branch);
+        }
+        LastColumn++;
+
+        if (upgrades.Count > 0 && _random.Next(2) == 0)
+        {
+            int longerPath = campfire ? _random.Next(1, exits.Count) : 0;
+            Node branch = exits[longerPath];
+            Node extra = Add(TakeRandomUpgrade(upgrades), wave, branch.Lane);
+            branch.Next.Add(extra);
+            exits[longerPath] = extra;
             LastColumn++;
         }
 
-        if (stages.Count == 0)
+        if (shared.HasValue)
         {
-            return previous;
+            Node join = Add(shared.Value, wave);
+            Connect(exits, join);
+            LastColumn++;
+            return new List<Node> { join };
         }
 
-        bool twoServices = stages.Contains(WaveSettings.IntermissionStage.Shop)
-            && stages.Contains(WaveSettings.IntermissionStage.Craft);
-        bool shopFirst = !twoServices || _random.Next(2) == 0;
-        RouteActivity destination = Service(stages[0]);
-        RouteActivity alternative = RouteActivity.Craft;
-        if (twoServices)
-        {
-            destination = shopFirst ? RouteActivity.Shop : RouteActivity.Craft;
-            alternative = shopFirst ? RouteActivity.Craft : RouteActivity.Shop;
-        }
+        return exits;
+    }
 
-        int battleLane = _random.Next(2) == 0 ? -1 : 1;
-        RouteActivity risk = _random.Next(2) == 0 ? RouteActivity.FastBattle : RouteActivity.EliteBattle;
-        Node detour = Add(risk, wave, battleLane, true);
-        previous.Next.Add(detour);
-        Node service = twoServices ? Add(alternative, wave, -battleLane) : null;
+    private RouteActivity RandomBattle()
+    {
+        return (RouteActivity)_random.Next(3);
+    }
 
-        LastColumn++;
-        Node join = Add(destination, wave);
-        LastColumn++;
-        detour.Next.Add(join);
-        if (service != null)
+    private RouteActivity TakeRandomUpgrade(List<RouteActivity> upgrades)
+    {
+        int index = _random.Next(upgrades.Count);
+        RouteActivity activity = upgrades[index];
+        upgrades.RemoveAt(index);
+        return activity;
+    }
+
+    private static int GetLane(int index, int count)
+    {
+        return count == 2 ? index * 2 - 1 : index - 1;
+    }
+
+    private static void Connect(List<Node> sources, Node target)
+    {
+        foreach (Node source in sources)
         {
-            previous.Next.Add(service);
-            service.Next.Add(join);
+            source.Next.Add(target);
         }
-        else
-        {
-            previous.Next.Add(join);
-        }
-        return join;
     }
 
     private static RouteActivity Service(WaveSettings.IntermissionStage stage)
     {
-        return stage == WaveSettings.IntermissionStage.Shop ? RouteActivity.Shop : RouteActivity.Craft;
+        switch (stage)
+        {
+            case WaveSettings.IntermissionStage.Shop:
+                return RouteActivity.Shop;
+            case WaveSettings.IntermissionStage.Craft:
+                return RouteActivity.Craft;
+            default:
+                return RouteActivity.Rewards;
+        }
     }
 
     private Node Add(RouteActivity activity, int wave, int lane = 0, bool optionalBattle = false)
