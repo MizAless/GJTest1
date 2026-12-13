@@ -180,7 +180,8 @@ public class Shooter : MonoBehaviour
     private void Update()
     {
         bool combatActive = RunDirector.Instance == null || RunDirector.Instance.CombatActive;
-        if (!combatActive || _bulletContainer.IsReloading || _bulletContainer.BulletsRemaining == 0)
+        bool inspectingHud = StaticShooterStage.Instance != null && StaticShooterStage.Instance.IsInspectingHud;
+        if (!combatActive || inspectingHud || _bulletContainer.IsReloading || _bulletContainer.BulletsRemaining == 0)
         {
             _shotBuffered = false;
             return;

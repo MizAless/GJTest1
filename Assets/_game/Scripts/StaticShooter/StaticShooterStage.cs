@@ -8,7 +8,18 @@ public sealed class StaticShooterStage : MonoBehaviour
     [SerializeField] private StaticShooterArt _art;
     [SerializeField] private bool _autoAim = true;
     [SerializeField] private Transform _bakedGround;
+    [Header("Shoulder aim")]
+    [SerializeField, Min(0.01f)] private float _mouseLookSensitivity = 2f;
+    [SerializeField, Range(0f, 35f)] private float _yawLimit = 19f;
+    [SerializeField, Range(0f, 25f)] private float _pitchLimit = 12f;
+
     private Camera _camera;
+    private Quaternion _cameraRestRotation;
+    private Quaternion _heroRestRotation;
+    private Vector2 _shoulderLook;
+    private bool _shoulderAim;
+    private bool _ownsCursorLock;
+    internal bool IsInspectingHud => _shoulderAim && Input.GetKey(KeyCode.LeftAlt);
     private int? _coveredCameraMask;
     private Shooter _shooter;
     private Transform _hero;
@@ -21,16 +32,22 @@ public sealed class StaticShooterStage : MonoBehaviour
     private Sprite _leftForeground;
     private Sprite _rightForeground;
     public Transform GroundSurface { get; private set; }
-    public bool AutoAim => _autoAim;
+    public bool AutoAim => _autoAim && !_shoulderAim;
     public Sprite EnemySprite => _art.Enemy;
     public Vector3 ShotOrigin => _weapon.Muzzle.position;
     public RevolverVisual Weapon => _weapon;
     public ProjectileVisual ProjectilePrefab => _art.ProjectilePrefab.GetComponent<ProjectileVisual>();
-    public Vector3 AimPoint => AimAtScreen(Input.mousePosition);
+    public Vector3 AimPoint => _shoulderAim
+        ? AimAlongRay(_camera.ViewportPointToRay(new Vector3(0.5f, 0.5f)))
+        : AimAtScreen(Input.mousePosition);
 
     public Vector3 AimAtScreen(Vector2 screenPosition)
     {
-        Ray ray = _camera.ScreenPointToRay(screenPosition);
+        return AimAlongRay(_camera.ScreenPointToRay(screenPosition));
+    }
+
+    private static Vector3 AimAlongRay(Ray ray)
+    {
         if (Physics.Raycast(ray, out RaycastHit hit, 150, 1 << 0, QueryTriggerInteraction.Collide))
         {
             return hit.point;
@@ -71,6 +88,7 @@ public sealed class StaticShooterStage : MonoBehaviour
             GroundSurface = CreateDefaultScenery(scenery);
         }
         _cameraRestPosition = _camera.transform.position;
+        _cameraRestRotation = _camera.transform.rotation;
         _shooter = FindAnyObjectByType<Shooter>();
         _shooter.transform.position = new Vector3(0, 0, -5);
         foreach (Collider2D collider in _shooter.GetComponents<Collider2D>())
@@ -81,6 +99,7 @@ public sealed class StaticShooterStage : MonoBehaviour
         _hero.SetPositionAndRotation(
             _camera.ViewportToWorldPoint(new Vector3(0.20f, 0.23f, 4.8f)),
             _camera.transform.rotation);
+        _heroRestRotation = _hero.rotation;
         CollectionTarget = new GameObject("Loot collection target").transform;
         CollectionTarget.SetParent(_hero, false);
         CollectionTarget.localPosition = new Vector3(0.3f, 0.6f, 0);
@@ -196,12 +215,77 @@ public sealed class StaticShooterStage : MonoBehaviour
 
     private void Update()
     {
+        bool combat = RunDirector.Instance != null && RunDirector.Instance.CombatActive;
+        if (combat && Input.GetKeyDown(KeyCode.V))
+        {
+            SetShoulderAim(!_shoulderAim);
+        }
+
         if (Input.GetKeyDown(KeyCode.F))
         {
+            SetShoulderAim(false);
             _autoAim = !_autoAim;
         }
-        bool combat = RunDirector.Instance != null && RunDirector.Instance.CombatActive;
-        Cursor.visible = !combat;
+
+        bool captureMouse = combat && _shoulderAim && !IsInspectingHud && Application.isFocused;
+        bool wasLocked = _ownsCursorLock && Cursor.lockState == CursorLockMode.Locked;
+        if (captureMouse && !wasLocked)
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            _ownsCursorLock = true;
+        }
+        else if (!captureMouse)
+        {
+            ReleaseCursorLock();
+        }
+
+        Cursor.visible = !combat || IsInspectingHud || !Application.isFocused;
+
+        if (captureMouse && wasLocked)
+        {
+            UpdateShoulderLook();
+        }
+    }
+
+    private void SetShoulderAim(bool enabled)
+    {
+        if (_shoulderAim == enabled)
+        {
+            return;
+        }
+
+        _shoulderAim = enabled;
+        _shoulderLook = Vector2.zero;
+        _look = Vector2.zero;
+        _autoReticlePosition = null;
+        _camera.transform.SetPositionAndRotation(_cameraRestPosition, _cameraRestRotation);
+        _hero.rotation = _heroRestRotation;
+    }
+
+    private void UpdateShoulderLook()
+    {
+        _shoulderLook.x = Mathf.Clamp(_shoulderLook.x + Input.GetAxisRaw("Mouse X") * _mouseLookSensitivity,
+            -_yawLimit, _yawLimit);
+        _shoulderLook.y = Mathf.Clamp(_shoulderLook.y - Input.GetAxisRaw("Mouse Y") * _mouseLookSensitivity,
+            -_pitchLimit, _pitchLimit);
+
+        // Orbit around the stationary hero so the shoulder keeps its place in the frame.
+        Quaternion turn = Quaternion.Euler(_shoulderLook.y, _shoulderLook.x, 0f);
+        Vector3 offset = _cameraRestPosition - _hero.position;
+        _camera.transform.SetPositionAndRotation(_hero.position + turn * offset, turn * _cameraRestRotation);
+
+        Quaternion bodyTurn = Quaternion.Euler(_shoulderLook.y * 0.3f, _shoulderLook.x * 0.55f,
+            -_shoulderLook.x * 0.12f);
+        _hero.rotation = bodyTurn * _heroRestRotation;
+    }
+
+    private void ReleaseCursorLock()
+    {
+        if (_ownsCursorLock)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            _ownsCursorLock = false;
+        }
     }
 
     private void LateUpdate()
@@ -209,6 +293,13 @@ public sealed class StaticShooterStage : MonoBehaviour
         bool combat = RunDirector.Instance != null && RunDirector.Instance.CombatActive;
         if (_coveredCameraMask.HasValue)
         {
+            return;
+        }
+
+        if (_shoulderAim)
+        {
+            _weapon.AimAt(AimPoint, _camera.transform.up);
+            _weapon.UpdatePose(Time.unscaledDeltaTime);
             return;
         }
 
@@ -258,7 +349,7 @@ public sealed class StaticShooterStage : MonoBehaviour
 
     private Enemy FindAutoTarget()
     {
-        return _autoAim ? _shooter.GetNearestEnemy() : null;
+        return AutoAim ? _shooter.GetNearestEnemy() : null;
     }
 
     public Vector3 GetShotDirection()
@@ -288,12 +379,25 @@ public sealed class StaticShooterStage : MonoBehaviour
     private void OnGUI()
     {
         GUIStyle text = new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.UpperRight };
-        GUI.Label(new Rect(Screen.width - 290, 42, 270, 35), _autoAim ? "F · Автонаведение" : "F · Ручной прицел", text);
         if (RunDirector.Instance == null || !RunDirector.Instance.CombatActive)
         {
             return;
         }
-        Vector2 screenPosition = _autoReticlePosition ?? (Vector2)Input.mousePosition;
+
+        string aimLabel = _autoAim ? "F ? ?????????????" : "F ? ?????? ??????";
+        if (_shoulderAim)
+        {
+            aimLabel = "V ? ??-?? ?????   Alt ? ??????";
+        }
+        else
+        {
+            aimLabel += "   V ? ??-?? ?????";
+        }
+
+        GUI.Label(new Rect(Screen.width - 400, 42, 380, 35), aimLabel, text);
+        Vector2 screenPosition = _shoulderAim
+            ? _camera.pixelRect.center
+            : _autoReticlePosition ?? (Vector2)Input.mousePosition;
         Vector2 mouse = new Vector2(screenPosition.x, Screen.height - screenPosition.y);
         GUI.color = new Color(1, 0.91f, 0.67f);
         GUI.DrawTexture(new Rect(mouse.x - 12, mouse.y, 8, 2), Texture2D.whiteTexture);
@@ -309,6 +413,7 @@ public sealed class StaticShooterStage : MonoBehaviour
         {
             SetArenaCovered(false);
         }
+        ReleaseCursorLock();
         Cursor.visible = true;
         if (Application.isPlaying && _leftForeground != null)
         {
