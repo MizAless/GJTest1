@@ -11,6 +11,8 @@ public class BandolierUpgradeScreen : MonoBehaviour
     private RectTransform _view;
     private RectTransform _confirmation;
     private Text _heading;
+    private Text _bandolierTitle;
+    private Button _clearSelection;
     private Text _instructions;
     private Text _confirmationText;
     private readonly Text[] _offerLabels = new Text[3];
@@ -53,7 +55,8 @@ public class BandolierUpgradeScreen : MonoBehaviour
             new Color(0.065f, 0.046f, 0.033f, 1));
         _view.gameObject.AddComponent<UpgradeTextMotionScope>();
         _heading = Label(_view, "Upgrade title", new Vector2(0.035f, 0.87f), new Vector2(0.72f, 0.965f), 27);
-        Label(_view, "Bandolier title", new Vector2(0.43f, 0.79f), new Vector2(0.97f, 0.86f), 20).text = "ВАШ ПАТРОНТАШ";
+        _bandolierTitle = Label(_view, "Bandolier title", new Vector2(0.43f, 0.79f), new Vector2(0.97f, 0.86f), 20);
+        _bandolierTitle.text = "ВАШ ПАТРОНТАШ";
         _rewards = Rect(_view, "Rewards page", Vector2.zero, Vector2.one);
         _rewardsDone = Label(_rewards, "Rewards complete", new Vector2(0.035f, 0.35f), new Vector2(0.37f, 0.7f), 23);
         _rewardsDone.text = "Награды получены";
@@ -97,8 +100,8 @@ public class BandolierUpgradeScreen : MonoBehaviour
             number.color = Gold;
         }
         _instructions = Label(_view, "Upgrade instructions", new Vector2(0.41f, 0.065f), new Vector2(0.97f, 0.19f), 16);
-        Button clear = Button(_view, "Clear upgrade selection", new Vector2(0.025f, 0.07f), new Vector2(0.36f, 0.13f), ClearSelection);
-        Text clearLabel = Label(clear.transform, "Label", Vector2.zero, Vector2.one, 16);
+        _clearSelection = Button(_view, "Clear upgrade selection", new Vector2(0.025f, 0.07f), new Vector2(0.36f, 0.13f), ClearSelection);
+        Text clearLabel = Label(_clearSelection.transform, "Label", Vector2.zero, Vector2.one, 16);
         clearLabel.text = "Снять выбор · Esc";
         clearLabel.alignment = TextAnchor.MiddleCenter;
         BuildPages();
@@ -136,10 +139,11 @@ public class BandolierUpgradeScreen : MonoBehaviour
         _craftPage.Initialize(_run, _selection);
         _craftPage.Changed += Refresh;
         _craftPage.Crafted += slot => _presentation.PulseSlot(slot);
-        RectTransform shop = Rect(_view, "Shop page", new Vector2(0.025f, 0.17f), new Vector2(0.385f, 0.79f));
+        RectTransform shop = Rect(_view, "Shop page", Vector2.zero, Vector2.one);
         _shopPage = shop.gameObject.AddComponent<ShopPage>();
         _shopPage.Initialize(_run, _selection);
         _shopPage.Changed += Refresh;
+        shop.SetAsFirstSibling();
         _coins = Label(_view, "Intermission coins", new Vector2(0.73f, 0.89f), new Vector2(0.97f, 0.965f), 22);
         _coins.alignment = TextAnchor.MiddleRight;
         _coins.color = Gold;
@@ -156,6 +160,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
         _view.gameObject.SetActive(true);
         _view.SetAsLastSibling();
         _selection.Reset();
+        _presentation.SetShopLayout(CurrentPage == IntermissionStage.Shop);
         _presentation.Open(replay);
         if (CurrentPage == IntermissionStage.Shop)
         {
@@ -208,6 +213,10 @@ public class BandolierUpgradeScreen : MonoBehaviour
         if (_view == null)
         {
             return;
+        }
+        if (IsOpen && CurrentPage == IntermissionStage.Shop)
+        {
+            _shopPage.Leave();
         }
         ClearSelection();
         HideTooltips();
@@ -264,7 +273,13 @@ public class BandolierUpgradeScreen : MonoBehaviour
         bool rewards = CurrentPage == IntermissionStage.Rewards;
         _rewards.gameObject.SetActive(rewards);
         _craftPage.gameObject.SetActive(CurrentPage == IntermissionStage.Craft);
-        _shopPage.gameObject.SetActive(CurrentPage == IntermissionStage.Shop);
+        bool shop = CurrentPage == IntermissionStage.Shop;
+        _shopPage.gameObject.SetActive(shop);
+        _heading.enabled = !shop;
+        _bandolierTitle.enabled = !shop;
+        _clearSelection.gameObject.SetActive(!shop);
+        _instructions.rectTransform.anchorMin = shop ? new Vector2(.27f, .022f) : new Vector2(.41f, .065f);
+        _instructions.rectTransform.anchorMax = shop ? new Vector2(.72f, .082f) : new Vector2(.97f, .19f);
         _presentation.OffersVisible = rewards && !_run.RewardsComplete;
         _presentation.RefreshItems();
         _coins.text = "Монеты: " + _run.Economy.Inventory.Coins;
@@ -332,8 +347,8 @@ public class BandolierUpgradeScreen : MonoBehaviour
         else if (CurrentPage == IntermissionStage.Shop)
         {
             _instructions.text = _shopPage.SelectedOffer != null
-                ? "Выберите гнездо для купленного патрона."
-                : "Выберите товар слева.\nПатроны справа можно менять местами.";
+                ? "Выбери гнездо в патронташе."
+                : "";
         }
         else if (_run.RewardsComplete)
         {
@@ -403,11 +418,14 @@ public class BandolierUpgradeScreen : MonoBehaviour
         {
             Vector2 viewport = _presentation.SlotViewportPosition(index);
             float x = (viewport.x - 0.5f) * canvasRect.rect.width;
-            _slots[index].anchoredPosition = new Vector2(x, canvasRect.rect.height * 0.02f);
-            _slots[index].sizeDelta = new Vector2(canvasRect.rect.width * 0.074f, canvasRect.rect.height * 0.62f);
+            bool shop = CurrentPage == IntermissionStage.Shop;
+            float y = shop ? viewport.y - .5f : .02f;
+            float height = shop ? .28f : .62f;
+            _slots[index].anchoredPosition = new Vector2(x, canvasRect.rect.height * y);
+            _slots[index].sizeDelta = new Vector2(canvasRect.rect.width * .074f, canvasRect.rect.height * height);
             RectTransform highlight = _triggerHighlights[index].rectTransform;
-            highlight.sizeDelta = new Vector2(_slots[index].rect.width * 1.3f, canvasRect.rect.height * 0.39f);
-            highlight.anchoredPosition = new Vector2(0, (viewport.y - 0.52f) * canvasRect.rect.height);
+            highlight.sizeDelta = new Vector2(_slots[index].rect.width * 1.3f, canvasRect.rect.height * (shop ? .27f : .39f));
+            highlight.anchoredPosition = new Vector2(0, shop ? 0 : (viewport.y - .52f) * canvasRect.rect.height);
         }
     }
 
