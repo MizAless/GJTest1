@@ -69,7 +69,8 @@ public class RunUI : MonoBehaviour
         health.text = CampfireHealthText();
         Text hint = Label(card, "Hint", 24, 152, 660, 28, 17);
         hint.alignment = TextAnchor.MiddleCenter;
-        hint.text = _run.PlayerHealth.Health >= _run.PlayerHealth.MaximumHealth
+        float missingHealth = _run.PlayerHealth.MaximumHealth - _run.PlayerHealth.Health;
+        hint.text = missingHealth <= 0
             ? "Здоровье уже полное"
             : "Выбери патрон. Его заменит обычный.";
 
@@ -86,8 +87,8 @@ public class RunUI : MonoBehaviour
         {
             int slot = index;
             AmmoItem cartridge = _run.Drum.Cartridges[slot];
-            float recovery = _run.CampfireHealing(slot);
-            bool selectable = recovery > 0;
+            int capacity = _run.CampfireHealingCapacity(slot);
+            float recovery = Mathf.Min(capacity, missingHealth);
             Button choice = MakeButton(card, $"Campfire slot {slot + 1}", 24 + slot % 3 * 222, 186 + slot / 3 * 74, 216, 66, () =>
             {
                 selected = slot;
@@ -100,8 +101,8 @@ public class RunUI : MonoBehaviour
                         : new Color(.15f, .2f, .28f);
                 }
             });
-            choice.interactable = selectable;
-            TextOf(choice, $"{slot + 1}. {cartridge.Name}\n+{recovery:0.#} HP", AmmoItem.RarityColor(cartridge.Rarity));
+            choice.interactable = missingHealth > 0;
+            TextOf(choice, $"{slot + 1}. {cartridge.Name}\n+{capacity} HP", AmmoItem.RarityColor(cartridge.Rarity));
             choice.gameObject.AddComponent<TooltipTrigger>().Bind(() => AmmoTooltipContent.Create(_run.Drum.Cartridges[slot]));
             slots.Add(choice);
         }

@@ -153,11 +153,11 @@ public class RunDirector : MonoBehaviour
         }
     }
 
-    internal float CampfireHealing(int slot)
+    internal int CampfireHealingCapacity(int slot)
     {
         const int HealthPerRarity = 20;
         AmmoItem item = Drum.Cartridges[slot];
-        return Mathf.Min(HealthPerRarity * ((int)item.Rarity + 1), PlayerHealth.MaximumHealth - PlayerHealth.Health);
+        return HealthPerRarity * ((int)item.Rarity + 1);
     }
 
     internal bool TrySacrificeCartridge(int slot)
@@ -168,7 +168,7 @@ public class RunDirector : MonoBehaviour
             return false;
         }
 
-        if (PlayerHealth.Restore(CampfireHealing(slot)) <= 0)
+        if (PlayerHealth.Restore(CampfireHealingCapacity(slot)) <= 0)
         {
             return false;
         }
