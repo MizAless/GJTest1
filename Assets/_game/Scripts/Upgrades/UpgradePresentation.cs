@@ -12,17 +12,20 @@ public class UpgradePresentation : MonoBehaviour
     private readonly float[] _liftAmounts = new float[6];
     private readonly float[] _craftFlashes = new float[6];
     private float _rewardOpenedAt;
+    private bool _showingModuleOffers;
     public bool ChestLayout { get; private set; }
     public float RevealTime => Time.unscaledTime - _rewardOpenedAt;
     public static readonly Vector2 ChestMouth = new Vector2(0.5f, 0.565f);
 
     public void SetChestLayout(bool enabled)
     {
-        if (ChestLayout == enabled)
+        bool moduleOffers = enabled && _run.ChoosingModule;
+        if (ChestLayout == enabled && _showingModuleOffers == moduleOffers)
         {
             return;
         }
         ChestLayout = enabled;
+        _showingModuleOffers = moduleOffers;
         _rewardOpenedAt = Time.unscaledTime;
         ApplyLayout();
         UpdateOffers(0);
@@ -128,14 +131,12 @@ public class UpgradePresentation : MonoBehaviour
         }
         for (int index = 0; index < 3; index++)
         {
-            bool module = _run.ChoosingModule;
-            _offers[index].gameObject.SetActive(OffersVisible && !module && OfferReveal(index) > 0);
-            _offerClips[index].gameObject.SetActive(OffersVisible && module);
-            if (!module && OffersVisible)
+            if (OffersVisible && !_run.ChoosingModule)
             {
                 _assets.ApplyAmmo(_offers[index], _run.Offers[index]);
             }
         }
+        UpdateOffers(0);
     }
 
     public void Open(bool replay)
@@ -224,15 +225,20 @@ public class UpgradePresentation : MonoBehaviour
             float amount = _spinAmounts[index];
             float time = Time.unscaledTime;
             float tilt = 0;
+            float reveal = OfferReveal(index);
+            bool visible = OffersVisible && reveal > 0;
+            _offers[index].gameObject.SetActive(visible && !_run.ChoosingModule);
+            _offerClips[index].gameObject.SetActive(visible && _run.ChoosingModule);
+
             if (ChestLayout)
             {
-                float reveal = OfferReveal(index);
-                bool visible = OffersVisible && reveal > 0;
-                _offers[index].gameObject.SetActive(visible);
-                _offers[index].transform.localPosition = ViewportToLocal(OfferViewportPosition(index));
+                Vector3 position = ViewportToLocal(OfferViewportPosition(index));
+                _offers[index].transform.localPosition = position;
+                _offerClips[index].transform.localPosition = position;
                 float pop = Mathf.Sin(reveal * Mathf.PI) * 0.18f;
                 float scale = Mathf.SmoothStep(0.08f, 1f, reveal) + pop;
                 _offers[index].transform.localScale = Vector3.one * (0.53f * scale);
+                _offerClips[index].transform.localScale = Vector3.one * (1.65f * scale);
                 float side = index - 1;
                 tilt = side * (-17f - 18f * Mathf.Sin(reveal * Mathf.PI));
                 tilt += Mathf.Sin(time * 1.9f + index) * 2.5f;

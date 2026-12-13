@@ -288,7 +288,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
         _heading.enabled = !shop;
         _clearSelection.gameObject.SetActive(!shop);
         _presentation.OffersVisible = rewards && !_run.RewardsComplete;
-        bool chestLayout = _presentation.OffersVisible && !_run.ChoosingModule;
+        bool chestLayout = _presentation.OffersVisible;
         _presentation.SetChestLayout(chestLayout);
         _chest.gameObject.SetActive(chestLayout);
         _bandolierTitle.enabled = !shop && !chestLayout;
@@ -380,7 +380,10 @@ public class BandolierUpgradeScreen : MonoBehaviour
     {
         if (_presentation.ChestLayout)
         {
-            _instructions.text = _selection.Offer >= 0 ? "???????? ?????? ??? ?????? ???????." : "";
+            string instruction = _run.ChoosingModule
+                ? "???????? ?????? ??? ?????? ??????."
+                : "???????? ?????? ??? ?????? ???????.";
+            _instructions.text = _selection.Offer >= 0 ? instruction : "";
             return;
         }
 

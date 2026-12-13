@@ -138,12 +138,26 @@ public static class BandolierUpgradeValidation
                 Require(ReferenceEquals(run.Drum.Cartridges[0], _expectedReward), "Bullet reward not installed");
                 Require(run.AwaitingReward && run.ChoosingModule && _screen.IsOpen && Time.timeScale == 0,
                     "Bullet confirmation closed the upgrade screen or resumed combat");
-                Require(!_screen.Presentation.ChestLayout, "Module stage kept the chest open");
+                Require(_screen.Presentation.ChestLayout && _screen.Presentation.OfferReveal(0) == 0,
+                    "Module stage did not replay the chest reveal");
+                Require(!GameObject.Find("Upgrade offer 1").GetComponent<Button>().IsInteractable(),
+                    "A module was clickable before appearing");
                 Require(_screen.Presentation.Bandolier.Progress > 0.99f, "Module stage restarted the opening animation");
                 AmmoItem installed = run.Drum.Cartridges[0];
                 Click("Upgrade slot 1");
                 Click("Upgrade slot 4");
                 Require(ReferenceEquals(run.Drum.Cartridges[3], installed), "Rearranging became locked in module stage");
+                _phaseStarted = Time.unscaledTime;
+                _phase = 4;
+            }
+            else if (_phase == 4 && Time.unscaledTime - _phaseStarted > 1f)
+            {
+                Transform moduleVisual = _screen.Presentation.transform.Find("Offer module 0");
+                Vector2 moduleViewport = _screen.Presentation.Camera.WorldToViewportPoint(moduleVisual.position);
+                Require(moduleVisual.gameObject.activeSelf && moduleViewport.y > UpgradePresentation.ChestMouth.y,
+                    "Module did not rise above the chest");
+                Require(GameObject.Find("Upgrade offer 1").GetComponent<Button>().IsInteractable(),
+                    "Module did not become clickable after the reveal");
                 Capture("upgrades-modules.png");
                 int moduleSlot = Array.FindIndex(run.Drum.Sockets, item => item != null);
                 GameObject.Find("Upgrade slot " + (moduleSlot + 1)).GetComponent<UpgradeSlotHover>()
