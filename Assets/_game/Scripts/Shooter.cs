@@ -142,22 +142,50 @@ public class Shooter : MonoBehaviour
             direction.Normalize();
             Vector3 origin = stage != null ? stage.ShotOrigin : transform.position;
             int count = 1 + profile.Properties.Fan;
-            for(int n=0;n<count;n++)
-            {
-                float angle = (n-(count-1)*.5f)*12f;
-                Vector3 axis = stage != null ? Vector3.up : Vector3.forward;
-                Vector3 ray = Quaternion.AngleAxis(angle, axis) * direction;
-                SpawnProjectile(context,profile,origin,ray,null);
-            }
+            LaunchFan(context, profile, origin, direction, count, stage != null);
             OnShoot(direction);
             if (repeat < profile.Properties.Burst) yield return new WaitForSeconds(.09f);
         }
     }
-    public void SpawnProjectile(ShotContext context, CombatProfile profile, Vector3 from, Vector3 direction, HashSet<int> visited)
+    private void LaunchFan(ShotContext context, CombatProfile profile, Vector3 origin,
+        Vector3 direction, int count, bool threeDimensional)
+    {
+        if (count == 1)
+        {
+            SpawnProjectile(context, profile, origin, direction, null);
+            return;
+        }
+
+        EnemyLife[] targets = G.Enemies.Where(enemy => enemy != null && enemy.IsAlive)
+            .OrderByDescending(enemy => Vector3.Dot(direction, (enemy.AimPosition - origin).normalized))
+            .ThenBy(enemy => (enemy.AimPosition - origin).sqrMagnitude)
+            .Select(enemy => new EnemyLife(enemy)).ToArray();
+
+        int nextTarget = 0;
+        for (int projectile = 0; projectile < count; projectile++)
+        {
+            while (nextTarget < targets.Length && !targets[nextTarget].IsAlive)
+            {
+                nextTarget++;
+            }
+            Enemy target = nextTarget < targets.Length
+                ? targets[nextTarget++].Enemy
+                : targets.FirstOrDefault(life => life.IsAlive).Enemy;
+            Vector3 ray = target != null ? target.AimPosition - origin : direction;
+            if (!threeDimensional)
+            {
+                ray.z = 0f;
+            }
+            SpawnProjectile(context, profile, origin, ray, null, threeDimensional ? target : null);
+        }
+    }
+
+    public void SpawnProjectile(ShotContext context, CombatProfile profile, Vector3 from, Vector3 direction,
+        HashSet<int> visited, Enemy firstTarget = null)
     {
         if (!context.Reserve()) return;
         var bullet = GameplayPool.Spawn(_bulletPrefab, from, Quaternion.identity);
-        bullet.Configure(context,profile.Copy(),direction,_shootForce,visited);
+        bullet.Configure(context, profile.Copy(), direction, _shootForce, visited, firstTarget);
     }
     void OnShoot(Vector3 direction)
     {

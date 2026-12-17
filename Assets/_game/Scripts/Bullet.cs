@@ -38,7 +38,8 @@ public class Bullet : MonoBehaviour
         }
     }
 
-    public void Configure(ShotContext context, CombatProfile profile, Vector3 direction, float speed, HashSet<int> visited)
+    public void Configure(ShotContext context, CombatProfile profile, Vector3 direction, float speed,
+        HashSet<int> visited, Enemy firstTarget = null)
     {
         _context = context;
         _profile = profile;
@@ -76,7 +77,7 @@ public class Bullet : MonoBehaviour
             }
             Vector3 start = transform.position;
             _velocity = Vector3.zero;
-            Sweep(start, direction.normalized, HitscanRange, isHitscan: true);
+            ResolveFirstHitscan(start, direction.normalized, firstTarget);
             ProjectileVisual projectile = StaticShooterStage.Instance.ProjectilePrefab;
             projectile.DrawHitscan(start, transform.position, profile.Color);
             if (!_destroying && Speed > 0f)
@@ -104,6 +105,25 @@ public class Bullet : MonoBehaviour
                     effect.Play(true);
                 }
             }
+        }
+    }
+
+    private void ResolveFirstHitscan(Vector3 start, Vector3 direction, Enemy firstTarget)
+    {
+        if (firstTarget == null || !firstTarget.IsAlive)
+        {
+            Sweep(start, direction, HitscanRange, isHitscan: true);
+            return;
+        }
+
+        // A fan shares out its first hits. An enemy in front must not intercept another pellet.
+        Vector3 impact = firstTarget.AimPosition;
+        transform.position = impact;
+        float distance = Vector3.Distance(start, impact);
+        HandleHit(firstTarget, direction, impact, ProjectileVisual.TravelTime(distance));
+        if (!_destroying && Speed == 0f && distance < HitscanRange)
+        {
+            Sweep(impact, direction, HitscanRange - distance, isHitscan: true);
         }
     }
 
