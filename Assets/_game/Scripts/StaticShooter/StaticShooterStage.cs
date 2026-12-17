@@ -111,7 +111,6 @@ public sealed class StaticShooterStage : MonoBehaviour
         CollectionTarget.localPosition = new Vector3(0.3f, 0.6f, 0);
         _character = _hero.GetComponent<GunslingerVisual>();
         _weapon = Instantiate(_art.RevolverPrefab, _character.WeaponSocket, false).GetComponent<RevolverVisual>();
-        SetShoulderAim(true);
     }
 
     private void Start()
