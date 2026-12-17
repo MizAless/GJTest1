@@ -12,15 +12,34 @@ public sealed class EnemySpawnRule
     [Min(1)] public int Health = 30;
 }
 
+[Serializable]
+public sealed class FastEncounterProfile
+{
+    [Min(1)] public int FirstWave = 1;
+    [Min(1)] public int FastPerGroup = 1;
+    [Min(1)] public int MaxAlive = 1;
+    [Min(0)] public float ReplacementDelay = 0.5f;
+    public Enemy[] Rotation = Array.Empty<Enemy>();
+}
+
 [CreateAssetMenu(menuName = "Prototype/Enemies/Spawn table")]
 public sealed class EnemySpawnTable : ScriptableObject
 {
     public const string ResourcePath = "Enemies/EnemySpawnTable";
-    [SerializeField] private GameObject[] _fastEncounterPrefabs = Array.Empty<GameObject>();
+    public FastEncounterProfile[] FastEncounters = Array.Empty<FastEncounterProfile>();
 
-    public GameObject FastEncounterPrefab(int member)
+    public FastEncounterProfile ResolveFastEncounter(int wave)
     {
-        return _fastEncounterPrefabs.Length == 0 ? null : _fastEncounterPrefabs[member % _fastEncounterPrefabs.Length];
+        FastEncounterProfile best = null;
+        foreach (FastEncounterProfile profile in FastEncounters)
+        {
+            if (profile != null && profile.FirstWave <= wave && profile.Rotation.Length > 0
+                && (best == null || profile.FirstWave > best.FirstWave))
+            {
+                best = profile;
+            }
+        }
+        return best;
     }
 
     public EnemySpawnRule[] Rules = Array.Empty<EnemySpawnRule>();

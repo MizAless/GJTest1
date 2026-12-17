@@ -19,9 +19,89 @@ public class EnemySpawner : MonoBehaviour
     private int _ordinaryRoundingCarry = 1;
     private int _spawnedGroups;
     private EnemySpawnTable _spawnTable;
+    private FastEncounterProfile _fastProfile;
+    private int _nextFastEnemy;
+    private float? _nextFastSpawnTime;
+    private readonly List<EnemyLife> _liveFastEnemies = new List<EnemyLife>();
+    private readonly Queue<(Enemy Prefab, int Health, Vector3 Position, List<EnemyLife> Members, int Group)> _pendingFastEnemies
+        = new Queue<(Enemy, int, Vector3, List<EnemyLife>, int)>();
     public bool IsSpawning { get; private set; }
+    public bool HasPendingFastEnemies => _pendingFastEnemies.Count > 0;
+
+    public bool HasPendingFastEnemyInGroup(int group)
+    {
+        foreach (var pending in _pendingFastEnemies)
+        {
+            if (pending.Group == group)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void BeginEncounter(int wave, bool fastEncounter)
+    {
+        _pendingFastEnemies.Clear();
+        _liveFastEnemies.Clear();
+        _nextFastEnemy = 0;
+        _nextFastSpawnTime = null;
+        _fastProfile = fastEncounter && StaticShooterStage.Instance != null
+            ? SpawnTable?.ResolveFastEncounter(wave) : null;
+    }
+
+    public void SkipPendingFastEnemies(System.Action<int> onSkippedMember)
+    {
+        while (_pendingFastEnemies.Count > 0)
+        {
+            onSkippedMember(_pendingFastEnemies.Dequeue().Health);
+        }
+    }
+
+    private EnemySpawnTable SpawnTable
+    {
+        get
+        {
+            if (_spawnTable == null)
+            {
+                _spawnTable = Resources.Load<EnemySpawnTable>(EnemySpawnTable.ResourcePath);
+            }
+            return _spawnTable;
+        }
+    }
+
+    private void Update()
+    {
+        if (!HasPendingFastEnemies || RunDirector.Instance?.CombatActive != true || !HasFastCapacity())
+        {
+            return;
+        }
+        if (!_nextFastSpawnTime.HasValue)
+        {
+            _nextFastSpawnTime = Time.time + _fastProfile.ReplacementDelay;
+        }
+        if (Time.time >= _nextFastSpawnTime.Value)
+        {
+            var pending = _pendingFastEnemies.Dequeue();
+            SpawnFastEnemy(pending.Prefab, pending.Health, pending.Position, pending.Members, pending.Group);
+            _nextFastSpawnTime = null;
+        }
+    }
+
+    private bool HasFastCapacity()
+    {
+        _liveFastEnemies.RemoveAll(enemy => !enemy.IsAlive);
+        return _liveFastEnemies.Count < Mathf.Max(1, _fastProfile.MaxAlive);
+    }
+
+    private void SpawnFastEnemy(Enemy prefab, int health, Vector3 position, List<EnemyLife> members,
+        int? spawnGroup = null)
+    {
+        _liveFastEnemies.Add(SpawnMember(prefab, health, position, null, members, spawnGroup));
+    }
+
     public IEnumerator SpawnPack(int[] health, List<EnemyLife> members = null, bool reduceOrdinary = false,
-        System.Func<bool> skipRequested = null, System.Action<int> onSkippedMember = null, bool fastEncounter = false)
+        System.Func<bool> skipRequested = null, System.Action<int> onSkippedMember = null)
     {
         if (IsSpawning)
         {
@@ -47,7 +127,7 @@ public class EnemySpawner : MonoBehaviour
         int laneRotation = _spawnedGroups % LaneCount;
         _spawnedGroups++;
         bool canUseRoadSpawn = StaticShooterStage.Instance != null && _spawnedGroups > 1;
-        int[] selected = SelectMembers(health, reduceOrdinary, fastEncounter, out Enemy[] prefabs);
+        int[] selected = SelectMembers(health, reduceOrdinary, out Enemy[] prefabs, out bool[] fastMembers);
         float baseAngle = Random.value * 360f;
         int rows = Mathf.CeilToInt((float)health.Length / columns);
         float frontRadius = Mathf.Max(3f, _spawnRadius - (rows - 1) * RowSpacing);
@@ -80,21 +160,19 @@ public class EnemySpawner : MonoBehaviour
                 canUseRoadSpawn = false;
             }
 
-            Enemy enemy = GameplayPool.Spawn(prefabs[index], position, Quaternion.identity);
-            enemy.Configure(health[index]);
-            if (roadEntry != null)
+            if (!fastMembers[index])
             {
-                enemy.SetRoadEntry(roadEntry.position);
+                SpawnMember(prefabs[index], health[index], position, roadEntry, members);
             }
-            if (StaticShooterStage.Instance != null)
+            else if (!HasPendingFastEnemies && HasFastCapacity())
             {
-                if (enemy.GetComponent<EnemyBehaviour>() == null && !enemy.TryGetComponent<ApproachingEnemyVisual>(out _))
-                {
-                    enemy.gameObject.AddComponent<ApproachingEnemyVisual>();
-                }
+                SpawnFastEnemy(prefabs[index], health[index], position, members);
             }
-            G.Enemies.Add(enemy);
-            members?.Add(new EnemyLife(enemy));
+            else
+            {
+                int group = RunDirector.Instance != null ? RunDirector.Instance.Pack : 0;
+                _pendingFastEnemies.Enqueue((prefabs[index], health[index], position, members, group));
+            }
             if (member < selected.Length - 1)
             {
                 float delay = Mathf.Min(_spawnTime, 0.2f);
@@ -110,6 +188,26 @@ public class EnemySpawner : MonoBehaviour
             }
         }
         IsSpawning = false;
+    }
+
+    private static EnemyLife SpawnMember(Enemy prefab, int health, Vector3 position, Transform roadEntry,
+        List<EnemyLife> members, int? spawnGroup = null)
+    {
+        Enemy enemy = GameplayPool.Spawn(prefab, position, Quaternion.identity);
+        enemy.Configure(health, spawnGroup);
+        if (roadEntry != null)
+        {
+            enemy.SetRoadEntry(roadEntry.position);
+        }
+        if (StaticShooterStage.Instance != null && enemy.GetComponent<EnemyBehaviour>() == null
+            && !enemy.TryGetComponent<ApproachingEnemyVisual>(out _))
+        {
+            enemy.gameObject.AddComponent<ApproachingEnemyVisual>();
+        }
+        G.Enemies.Add(enemy);
+        EnemyLife life = new EnemyLife(enemy);
+        members?.Add(life);
+        return life;
     }
 
     private bool TryGetRoadSpawn(out Transform spawn, out Transform entry)
@@ -136,13 +234,30 @@ public class EnemySpawner : MonoBehaviour
         return false;
     }
 
-    private int[] SelectMembers(int[] health, bool reduceOrdinary, bool fastEncounter, out Enemy[] prefabs)
+    private int[] SelectMembers(int[] health, bool reduceOrdinary, out Enemy[] prefabs, out bool[] fastMembers)
     {
         prefabs = new Enemy[health.Length];
+        fastMembers = new bool[health.Length];
+        int fastCount = 0;
         List<int> selected = new List<int>(health.Length);
         for (int index = 0; index < health.Length; index++)
         {
-            Enemy prefab = ResolveEnemyPrefab(index, health[index], fastEncounter);
+            Enemy prefab = _enemyPrefab;
+            if (_fastProfile == null)
+            {
+                prefab = ResolveEnemyPrefab(index, health[index]);
+            }
+            else if (health[index] == OrdinaryHealth && fastCount < _fastProfile.FastPerGroup)
+            {
+                Enemy candidate = _fastProfile.Rotation[_nextFastEnemy];
+                _nextFastEnemy = (_nextFastEnemy + 1) % _fastProfile.Rotation.Length;
+                if (candidate != null)
+                {
+                    prefab = candidate;
+                    fastMembers[index] = true;
+                    fastCount++;
+                }
+            }
             prefabs[index] = prefab;
 
             // Resolve special enemies using the original group slots before thinning.
@@ -160,24 +275,14 @@ public class EnemySpawner : MonoBehaviour
         return selected.ToArray();
     }
 
-    private Enemy ResolveEnemyPrefab(int member, int health, bool fastEncounter)
+    private Enemy ResolveEnemyPrefab(int member, int health)
     {
         RunDirector run = RunDirector.Instance;
         if (StaticShooterStage.Instance == null || run == null)
         {
             return _enemyPrefab;
         }
-        if (_spawnTable == null)
-        {
-            _spawnTable = Resources.Load<EnemySpawnTable>(EnemySpawnTable.ResourcePath);
-        }
-        GameObject candidate = null;
-        if (_spawnTable != null)
-        {
-            candidate = fastEncounter && health == OrdinaryHealth && member % 3 != 2
-                ? _spawnTable.FastEncounterPrefab(member)
-                : _spawnTable.Resolve(run.Round, run.Pack, member, health);
-        }
+        GameObject candidate = SpawnTable?.Resolve(run.Round, run.Pack, member, health);
         if (candidate != null && candidate.TryGetComponent(out Enemy enemy))
         {
             return enemy;

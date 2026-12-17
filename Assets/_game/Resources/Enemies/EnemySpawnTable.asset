@@ -12,9 +12,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8d359b2bc96a4bd1ab7d16a74f62fdf1, type: 3}
   m_Name: EnemySpawnTable
   m_EditorClassIdentifier:
-  _fastEncounterPrefabs:
-  - {fileID: 3338929759799346035, guid: 032bf0f248b0edc439429083a6641ce3, type: 3}
-  - {fileID: 1688704398749063319, guid: 3199c7e2e634c7f4c82c97cd236ec7ec, type: 3}
+  FastEncounters:
+  - FirstWave: 1
+    FastPerGroup: 1
+    MaxAlive: 1
+    ReplacementDelay: 0.5
+    Rotation:
+    - {fileID: 1586467523204420582, guid: 032bf0f248b0edc439429083a6641ce3, type: 3}
+    - {fileID: 3821573409450182034, guid: 3199c7e2e634c7f4c82c97cd236ec7ec, type: 3}
+  - FirstWave: 3
+    FastPerGroup: 2
+    MaxAlive: 2
+    ReplacementDelay: 0.5
+    Rotation:
+    - {fileID: 1586467523204420582, guid: 032bf0f248b0edc439429083a6641ce3, type: 3}
+    - {fileID: 3821573409450182034, guid: 3199c7e2e634c7f4c82c97cd236ec7ec, type: 3}
   Rules:
   - Prefab: {fileID: 3338929759799346035, guid: 032bf0f248b0edc439429083a6641ce3, type: 3}
     FirstWave: 1

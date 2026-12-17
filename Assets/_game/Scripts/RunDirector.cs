@@ -313,6 +313,7 @@ public class RunDirector : MonoBehaviour
         Round = wave;
         RewardsComplete = false;
         RouteActivity activity = _routeNode?.Activity ?? RouteActivity.Battle;
+        _spawner.BeginEncounter(wave, activity == RouteActivity.FastBattle);
         int[][] groups = EncounterGroups(wave, activity, _routeNode?.OptionalBattle == true);
         PackCount = groups.Length;
         Time.timeScale = 1;
@@ -325,8 +326,7 @@ public class RunDirector : MonoBehaviour
             float nextGroupTime = Time.time + GameScript.GroupCooldown(wave, group);
             var members = new List<EnemyLife>();
             yield return _spawner.SpawnPack(groups[group], members, reduceOrdinary: GameScript.Settings.ReduceOrdinaryEnemies,
-                skipRequested: () => _skipWaveRequested, onSkippedMember: health => CountSkippedEnemy(health),
-                fastEncounter: activity == RouteActivity.FastBattle);
+                skipRequested: () => _skipWaveRequested, onSkippedMember: health => CountSkippedEnemy(health));
             if (!_skipWaveRequested && group < groups.Length - 1)
             {
                 yield return WaitForNextGroup(members, nextGroupTime);
@@ -334,10 +334,12 @@ public class RunDirector : MonoBehaviour
         }
         if (!_skipWaveRequested)
         {
-            yield return new WaitUntil(() => _skipWaveRequested || G.Enemies.Count == 0);
+            yield return new WaitUntil(() => _skipWaveRequested
+                || (G.Enemies.Count == 0 && !_spawner.HasPendingFastEnemies));
         }
         if (_skipWaveRequested)
         {
+            _spawner.SkipPendingFastEnemies(health => CountSkippedEnemy(health));
             yield break;
         }
         SetPhase(RunPhase.ResolvingShots);
@@ -419,7 +421,7 @@ public class RunDirector : MonoBehaviour
         while (!_skipWaveRequested && Time.time < deadline)
         {
             bool hasSurvivors = members.Exists(enemy => enemy.IsAlive);
-            if (!hasSurvivors)
+            if (!hasSurvivors && !_spawner.HasPendingFastEnemyInGroup(Pack))
             {
                 float clearDeadline = Mathf.Min(deadline, Time.time + ClearedGroupDelay);
                 while (!_skipWaveRequested && Time.time < clearDeadline)

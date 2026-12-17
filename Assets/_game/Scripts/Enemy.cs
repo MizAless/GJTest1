@@ -129,9 +129,10 @@ public class Enemy : MonoBehaviour
         _roadEntry = entry;
     }
 
-    public void Configure(int health)
+    public void Configure(int health, int? spawnGroup = null)
     {
         BindEconomy();
+        SpawnGroup = spawnGroup ?? SpawnGroup;
         if (_configured)
         {
             LifeId = ++_nextLifeId;
