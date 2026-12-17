@@ -73,7 +73,7 @@ public sealed class ApproachingEnemyVisual : MonoBehaviour
         if (_health != null)
         {
             _health.localPosition = Vector3.up * (_renderer.sprite.bounds.size.y + 0.2f);
-            _health.localScale = new Vector3(1.4f, 0.055f, 1);
+            _health.localScale = new Vector3(1.4f / 1.5f, 0.055f, 1);
             foreach (SpriteRenderer bar in _health.GetComponentsInChildren<SpriteRenderer>())
             {
                 bar.sortingOrder = _renderer.sortingOrder + (bar.transform == _health ? 2 : 3);

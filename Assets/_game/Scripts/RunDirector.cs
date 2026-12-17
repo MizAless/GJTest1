@@ -25,6 +25,7 @@ public class RunDirector : MonoBehaviour
     private WaveSettings.IntermissionStage[] _intermissionStages = Array.Empty<WaveSettings.IntermissionStage>();
     private int _intermissionIndex;
     private OverworldRoute.Node _routeNode;
+    private float _routeProgress;
     private bool _campfireSacrificed;
 
     public bool UsesOverworld => StaticShooterStage.Instance != null;
@@ -121,6 +122,7 @@ public class RunDirector : MonoBehaviour
             }
 
             _routeNode = _ui.SelectedRouteNode;
+            _routeProgress = Mathf.InverseLerp(0, route.LastColumn, _routeNode.Column);
             switch (_routeNode.Activity)
             {
                 case RouteActivity.Rewards:
@@ -313,7 +315,7 @@ public class RunDirector : MonoBehaviour
         Round = wave;
         RewardsComplete = false;
         RouteActivity activity = _routeNode?.Activity ?? RouteActivity.Battle;
-        _spawner.BeginEncounter(wave, activity == RouteActivity.FastBattle);
+        _spawner.BeginEncounter(_routeProgress, activity == RouteActivity.FastBattle);
         int[][] groups = EncounterGroups(wave, activity, _routeNode?.OptionalBattle == true);
         PackCount = groups.Length;
         Time.timeScale = 1;

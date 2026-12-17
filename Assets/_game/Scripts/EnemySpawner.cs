@@ -21,10 +21,12 @@ public class EnemySpawner : MonoBehaviour
     private EnemySpawnTable _spawnTable;
     private FastEncounterProfile _fastProfile;
     private int _nextFastEnemy;
+    private float _fastPairCredit;
+    private float _fastPairFrequency;
     private float? _nextFastSpawnTime;
     private readonly List<EnemyLife> _liveFastEnemies = new List<EnemyLife>();
-    private readonly Queue<(Enemy Prefab, int Health, Vector3 Position, List<EnemyLife> Members, int Group)> _pendingFastEnemies
-        = new Queue<(Enemy, int, Vector3, List<EnemyLife>, int)>();
+    private readonly Queue<(Enemy Prefab, int Health, Vector3 Position, List<EnemyLife> Members, int Group, int Capacity)> _pendingFastEnemies
+        = new Queue<(Enemy, int, Vector3, List<EnemyLife>, int, int)>();
     public bool IsSpawning { get; private set; }
     public bool HasPendingFastEnemies => _pendingFastEnemies.Count > 0;
 
@@ -40,14 +42,19 @@ public class EnemySpawner : MonoBehaviour
         return false;
     }
 
-    public void BeginEncounter(int wave, bool fastEncounter)
+    public void BeginEncounter(float routeProgress, bool fastEncounter)
     {
         _pendingFastEnemies.Clear();
         _liveFastEnemies.Clear();
         _nextFastEnemy = 0;
         _nextFastSpawnTime = null;
         _fastProfile = fastEncounter && StaticShooterStage.Instance != null
-            ? SpawnTable?.ResolveFastEncounter(wave) : null;
+            ? SpawnTable?.FastEncounter : null;
+        if (_fastProfile?.Rotation == null || _fastProfile.Rotation.Length == 0)
+        {
+            _fastProfile = null;
+        }
+        _fastPairFrequency = Mathf.Clamp01(_fastProfile?.PairFrequency?.Evaluate(routeProgress) ?? 0f);
     }
 
     public void SkipPendingFastEnemies(System.Action<int> onSkippedMember)
@@ -72,7 +79,8 @@ public class EnemySpawner : MonoBehaviour
 
     private void Update()
     {
-        if (!HasPendingFastEnemies || RunDirector.Instance?.CombatActive != true || !HasFastCapacity())
+        if (!HasPendingFastEnemies || RunDirector.Instance?.CombatActive != true
+            || !HasFastCapacity(_pendingFastEnemies.Peek().Capacity))
         {
             return;
         }
@@ -88,10 +96,10 @@ public class EnemySpawner : MonoBehaviour
         }
     }
 
-    private bool HasFastCapacity()
+    private bool HasFastCapacity(int capacity)
     {
         _liveFastEnemies.RemoveAll(enemy => !enemy.IsAlive);
-        return _liveFastEnemies.Count < Mathf.Max(1, _fastProfile.MaxAlive);
+        return _liveFastEnemies.Count < capacity;
     }
 
     private void SpawnFastEnemy(Enemy prefab, int health, Vector3 position, List<EnemyLife> members,
@@ -127,7 +135,8 @@ public class EnemySpawner : MonoBehaviour
         int laneRotation = _spawnedGroups % LaneCount;
         _spawnedGroups++;
         bool canUseRoadSpawn = StaticShooterStage.Instance != null && _spawnedGroups > 1;
-        int[] selected = SelectMembers(health, reduceOrdinary, out Enemy[] prefabs, out bool[] fastMembers);
+        int fastCapacity = FastCapacityForGroup(health);
+        int[] selected = SelectMembers(health, reduceOrdinary, fastCapacity, out Enemy[] prefabs, out bool[] fastMembers);
         float baseAngle = Random.value * 360f;
         int rows = Mathf.CeilToInt((float)health.Length / columns);
         float frontRadius = Mathf.Max(3f, _spawnRadius - (rows - 1) * RowSpacing);
@@ -164,14 +173,14 @@ public class EnemySpawner : MonoBehaviour
             {
                 SpawnMember(prefabs[index], health[index], position, roadEntry, members);
             }
-            else if (!HasPendingFastEnemies && HasFastCapacity())
+            else if (!HasPendingFastEnemies && HasFastCapacity(fastCapacity))
             {
                 SpawnFastEnemy(prefabs[index], health[index], position, members);
             }
             else
             {
                 int group = RunDirector.Instance != null ? RunDirector.Instance.Pack : 0;
-                _pendingFastEnemies.Enqueue((prefabs[index], health[index], position, members, group));
+                _pendingFastEnemies.Enqueue((prefabs[index], health[index], position, members, group, fastCapacity));
             }
             if (member < selected.Length - 1)
             {
@@ -234,7 +243,28 @@ public class EnemySpawner : MonoBehaviour
         return false;
     }
 
-    private int[] SelectMembers(int[] health, bool reduceOrdinary, out Enemy[] prefabs, out bool[] fastMembers)
+    private int FastCapacityForGroup(int[] health)
+    {
+        if (_fastProfile == null)
+        {
+            return 0;
+        }
+        int firstOrdinarySlot = System.Array.IndexOf(health, OrdinaryHealth);
+        if (firstOrdinarySlot < 0 || System.Array.IndexOf(health, OrdinaryHealth, firstOrdinarySlot + 1) < 0)
+        {
+            return 1;
+        }
+        _fastPairCredit += _fastPairFrequency;
+        if (_fastPairCredit < 1f)
+        {
+            return 1;
+        }
+        _fastPairCredit -= 1f;
+        return 2;
+    }
+
+    private int[] SelectMembers(int[] health, bool reduceOrdinary, int fastCapacity, out Enemy[] prefabs,
+        out bool[] fastMembers)
     {
         prefabs = new Enemy[health.Length];
         fastMembers = new bool[health.Length];
@@ -247,7 +277,7 @@ public class EnemySpawner : MonoBehaviour
             {
                 prefab = ResolveEnemyPrefab(index, health[index]);
             }
-            else if (health[index] == OrdinaryHealth && fastCount < _fastProfile.FastPerGroup)
+            else if (health[index] == OrdinaryHealth && fastCount < fastCapacity)
             {
                 Enemy candidate = _fastProfile.Rotation[_nextFastEnemy];
                 _nextFastEnemy = (_nextFastEnemy + 1) % _fastProfile.Rotation.Length;

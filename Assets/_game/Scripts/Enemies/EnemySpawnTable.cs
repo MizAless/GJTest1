@@ -15,9 +15,10 @@ public sealed class EnemySpawnRule
 [Serializable]
 public sealed class FastEncounterProfile
 {
-    [Min(1)] public int FirstWave = 1;
-    [Min(1)] public int FastPerGroup = 1;
-    [Min(1)] public int MaxAlive = 1;
+    [Tooltip("X: route progress, Y: share of groups allowed a second fast enemy.")]
+    public AnimationCurve PairFrequency = new AnimationCurve(
+        new Keyframe(0f, 0f), new Keyframe(0.2f, 0f), new Keyframe(1f / 3f, 0.15f),
+        new Keyframe(0.5f, 0.35f), new Keyframe(1f, 0.65f));
     [Min(0)] public float ReplacementDelay = 0.5f;
     public Enemy[] Rotation = Array.Empty<Enemy>();
 }
@@ -26,21 +27,7 @@ public sealed class FastEncounterProfile
 public sealed class EnemySpawnTable : ScriptableObject
 {
     public const string ResourcePath = "Enemies/EnemySpawnTable";
-    public FastEncounterProfile[] FastEncounters = Array.Empty<FastEncounterProfile>();
-
-    public FastEncounterProfile ResolveFastEncounter(int wave)
-    {
-        FastEncounterProfile best = null;
-        foreach (FastEncounterProfile profile in FastEncounters)
-        {
-            if (profile != null && profile.FirstWave <= wave && profile.Rotation.Length > 0
-                && (best == null || profile.FirstWave > best.FirstWave))
-            {
-                best = profile;
-            }
-        }
-        return best;
-    }
+    public FastEncounterProfile FastEncounter = new FastEncounterProfile();
 
     public EnemySpawnRule[] Rules = Array.Empty<EnemySpawnRule>();
 

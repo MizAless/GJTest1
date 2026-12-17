@@ -184,7 +184,9 @@ public class Enemy : MonoBehaviour
     {
         if (_square == null) _square = Sprite.Create(Texture2D.whiteTexture, new Rect(0,0,Texture2D.whiteTexture.width,Texture2D.whiteTexture.height), new Vector2(.5f,.5f), 1);
         var back = new GameObject("Health background", typeof(SpriteRenderer));
-        back.transform.SetParent(transform, false); back.transform.localPosition = new Vector3(0,.6f,0); back.transform.localScale = new Vector3(.45f,.035f,1);
+        back.transform.SetParent(transform, false);
+        back.transform.localPosition = new Vector3(0, 0.6f, 0);
+        back.transform.localScale = new Vector3(0.3f, 0.035f, 1);
         var bg = back.GetComponent<SpriteRenderer>(); bg.sprite = _square; bg.sortingOrder = 55; bg.color = new Color(.13f,.1f,.1f);
         var fill = new GameObject("Health", typeof(SpriteRenderer)); fill.transform.SetParent(back.transform, false);
         _healthBar = fill.GetComponent<SpriteRenderer>(); _healthBar.sprite = _square; _healthBar.sortingOrder = 56; _healthBar.color = new Color(.95f,.35f,.26f);

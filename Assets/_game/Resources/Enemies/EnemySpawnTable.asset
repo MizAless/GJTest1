@@ -12,17 +12,58 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8d359b2bc96a4bd1ab7d16a74f62fdf1, type: 3}
   m_Name: EnemySpawnTable
   m_EditorClassIdentifier:
-  FastEncounters:
-  - FirstWave: 1
-    FastPerGroup: 1
-    MaxAlive: 1
-    ReplacementDelay: 0.5
-    Rotation:
-    - {fileID: 1586467523204420582, guid: 032bf0f248b0edc439429083a6641ce3, type: 3}
-    - {fileID: 3821573409450182034, guid: 3199c7e2e634c7f4c82c97cd236ec7ec, type: 3}
-  - FirstWave: 3
-    FastPerGroup: 2
-    MaxAlive: 2
+  FastEncounter:
+    PairFrequency:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.2
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.33333334
+        value: 0.15
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.5
+        value: 0.35
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 0.65
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
     ReplacementDelay: 0.5
     Rotation:
     - {fileID: 1586467523204420582, guid: 032bf0f248b0edc439429083a6641ce3, type: 3}

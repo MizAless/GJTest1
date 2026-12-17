@@ -304,11 +304,22 @@ public class RunUI : MonoBehaviour
             {
                 continue;
             }
-            if(!_labels.TryGetValue(enemy,out var label)) {label=GameplayPool.RentView("Enemy health label", CreateEnemyLabel, _root);label.alignment=TextAnchor.MiddleCenter;_labels[enemy]=label;label.transform.SetAsFirstSibling();}
+            string status = enemy.StatusSummary;
+            if (!_labels.TryGetValue(enemy, out Text label))
+            {
+                if (string.IsNullOrEmpty(status))
+                {
+                    continue;
+                }
+                label = GameplayPool.RentView("Enemy status label", CreateEnemyLabel, _root);
+                label.alignment = TextAnchor.MiddleCenter;
+                _labels[enemy] = label;
+                label.transform.SetAsFirstSibling();
+            }
             Vector3 screen=Camera.main.WorldToScreenPoint(enemy.AimPosition + Vector3.up * (StaticShooterStage.Instance != null ? 1.8f * enemy.transform.localScale.y : 0.8f));
             RectTransformUtility.ScreenPointToLocalPointInRectangle(_root,screen,null,out var local);
             var r=label.rectTransform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.anchoredPosition=local;
-            label.text=enemy.Kind+" "+enemy.Health.ToString("0.#")+" / "+enemy.MaxHealth.ToString("0")+"\n"+enemy.StatusSummary;
+            label.text = status;
         }
     }
     private void ReturnExpiredLabels()
@@ -334,12 +345,12 @@ public class RunUI : MonoBehaviour
 
     private Text CreateEnemyLabel(Transform storage)
     {
-        return Label(storage, "Enemy health", 0, 0, 240, 42, 12);
+        return Label(storage, "Enemy status", 0, 0, 240, 42, 12);
     }
 
     private Text CreateDamageLabel(Transform storage)
     {
-        return Label(storage, "Hit damage", 0, 0, 120, 35, 22);
+        return Label(storage, "Hit damage", 0, 0, 140, 44, 30);
     }
 
     public void Damage(Vector3 world,float amount,Color color) { StartCoroutine(FloatDamage(world,amount,color)); }

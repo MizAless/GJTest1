@@ -381,7 +381,7 @@ public sealed class BoneLeaper : EnemyBehaviour
         if (_healthBar != null)
         {
             _healthBar.position = AimPosition + Vector3.up * (_visual.bounds.extents.y + 0.2f);
-            _healthBar.localScale = new Vector3(0.65f, 0.035f, 1);
+            _healthBar.localScale = new Vector3(0.65f / 1.5f, 0.035f, 1);
             if (Camera.main != null)
             {
                 _healthBar.rotation = Camera.main.transform.rotation;
