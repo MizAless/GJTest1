@@ -61,6 +61,8 @@ public class BandolierUpgradeScreen : MonoBehaviour
         _bandolierTitle = Label(_view, "Bandolier title", new Vector2(0.43f, 0.79f), new Vector2(0.97f, 0.86f), 20);
         _bandolierTitle.text = "ВАШ ПАТРОНТАШ";
         _rewards = Rect(_view, "Rewards page", Vector2.zero, Vector2.one);
+        _rewards.SetAsFirstSibling();
+        BuildRewardsBackdrop();
         RectTransform chestRoot = Rect(_rewards, "Reward chest", UpgradePresentation.ChestMouth,
             UpgradePresentation.ChestMouth);
         _chest = chestRoot.gameObject.AddComponent<RewardChestView>();
@@ -120,6 +122,23 @@ public class BandolierUpgradeScreen : MonoBehaviour
         _run.Economy.Inventory.Changed += OnInventoryChanged;
         _view.gameObject.SetActive(false);
         _presentation.gameObject.SetActive(false);
+    }
+
+    private void BuildRewardsBackdrop()
+    {
+        Sprite sprite = Resources.Load<Sprite>("Upgrades/RewardChestDryGulch");
+        if (sprite == null)
+        {
+            return;
+        }
+
+        RectTransform backdrop = Rect(_rewards, "Dry gulch backdrop", Vector2.zero, Vector2.one);
+        Image image = backdrop.gameObject.AddComponent<Image>();
+        image.sprite = sprite;
+        image.raycastTarget = false;
+        AspectRatioFitter fitter = backdrop.gameObject.AddComponent<AspectRatioFitter>();
+        fitter.aspectRatio = sprite.rect.width / sprite.rect.height;
+        fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
     }
 
     private void BuildConfirmation()
