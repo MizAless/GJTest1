@@ -53,6 +53,9 @@ public static class SpittingBatAuthoring
         try
         {
             root.name = "Spitting bat";
+            var enemy = new SerializedObject(root.GetComponent<Enemy>());
+            enemy.FindProperty("_maxHealth").floatValue = 15f;
+            enemy.ApplyModifiedPropertiesWithoutUndo();
             SpriteRenderer tint = root.GetComponent<SpriteRenderer>();
             tint.enabled = false;
 

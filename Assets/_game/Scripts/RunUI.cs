@@ -140,8 +140,6 @@ public class RunUI : MonoBehaviour
     }
 
     public BandolierUpgradeScreen UpgradeScreen => _upgradeScreen;
-    private readonly Dictionary<Enemy, Text> _labels = new Dictionary<Enemy, Text>();
-    private readonly List<Enemy> _expiredLabels = new List<Enemy>();
     static Color Panel => new Color(.07f,.1f,.15f,.96f);
     static Color Gold => new Color(1,.74f,.38f);
     public void Initialize(RunDirector run)
@@ -297,55 +295,6 @@ public class RunUI : MonoBehaviour
                 _round.text += " · ПЕРЕЗАРЯДКА";
             }
         }
-        ReturnExpiredLabels();
-        foreach(var enemy in G.Enemies)
-        {
-            if (enemy == null || !enemy.IsAlive || !enemy.HasTakenDamage)
-            {
-                continue;
-            }
-            string status = enemy.StatusSummary;
-            if (!_labels.TryGetValue(enemy, out Text label))
-            {
-                if (string.IsNullOrEmpty(status))
-                {
-                    continue;
-                }
-                label = GameplayPool.RentView("Enemy status label", CreateEnemyLabel, _root);
-                label.alignment = TextAnchor.MiddleCenter;
-                _labels[enemy] = label;
-                label.transform.SetAsFirstSibling();
-            }
-            Vector3 screen=Camera.main.WorldToScreenPoint(enemy.AimPosition + Vector3.up * (StaticShooterStage.Instance != null ? 1.8f * enemy.transform.localScale.y : 0.8f));
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(_root,screen,null,out var local);
-            var r=label.rectTransform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.anchoredPosition=local;
-            label.text = status;
-        }
-    }
-    private void ReturnExpiredLabels()
-    {
-        foreach (Enemy enemy in _labels.Keys)
-        {
-            if (enemy == null || !enemy.IsAlive || !enemy.HasTakenDamage)
-            {
-                _expiredLabels.Add(enemy);
-            }
-        }
-        foreach (Enemy enemy in _expiredLabels)
-        {
-            Text label = _labels[enemy];
-            if (label != null)
-            {
-                GameplayPool.Release(label.gameObject);
-            }
-            _labels.Remove(enemy);
-        }
-        _expiredLabels.Clear();
-    }
-
-    private Text CreateEnemyLabel(Transform storage)
-    {
-        return Label(storage, "Enemy status", 0, 0, 240, 42, 12);
     }
 
     private Text CreateDamageLabel(Transform storage)

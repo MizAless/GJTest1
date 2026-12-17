@@ -65,6 +65,7 @@ public class Enemy : MonoBehaviour
     private DamageSource _lastDamageSource;
     private RunEconomyContext _economy;
     private EnemyBehaviour _behaviour;
+    private EnemyStatusParticles _statusParticles;
     public int SpawnWave { get; private set; }
     public int SpawnGroup { get; private set; }
     public const float NaturalOverloadThreshold = 5f;
@@ -86,12 +87,6 @@ public class Enemy : MonoBehaviour
         public float OverloadDamage;
         public float SpreadDamage;
     }
-    public string StatusSummary => string.Join("  ", new[] {
-        Count("огонь") > 0 ? "Огонь " + Count("огонь") + " [" + _fireOverloadProgress.ToString("0.#") + "/5]" : "",
-        Count("яд") > 0 ? "Яд " + Count("яд") + " [" + _poisonOverloadProgress.ToString("0.#") + "/5]" : "",
-        Count("кровь") > 0 ? "Кровь " + Count("кровь") : "",
-        Cold > 0 ? "Холод " + Cold : "", Punctures > 0 ? "Прокол " + Punctures : "", Frozen ? "Заморозка" : ""
-    }.Where(x => x.Length > 0));
     public int Count(string type) => _dots.Count(x => x.Type == type);
     void Awake()
     {
@@ -138,6 +133,7 @@ public class Enemy : MonoBehaviour
             LifeId = ++_nextLifeId;
         }
         _dead = false;
+        _statusParticles?.Clear();
         _lastDamageSource = default;
         _dots.Clear();
         Cold = 0;
@@ -632,6 +628,24 @@ public class Enemy : MonoBehaviour
         G.Enemies.Remove(this);
         gameObject.SetActive(false);
         GameplayPool.Release(gameObject);
+    }
+
+    private void LateUpdate()
+    {
+        if (!IsAlive || Time.deltaTime <= 0f)
+        {
+            return;
+        }
+        if (_statusParticles == null && HasStatus)
+        {
+            _statusParticles = new EnemyStatusParticles();
+        }
+        _statusParticles?.Tick(this);
+    }
+
+    private void OnDisable()
+    {
+        _statusParticles?.Clear();
     }
 
     void OnDestroy() { G.Enemies.Remove(this); }

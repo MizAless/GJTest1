@@ -143,9 +143,11 @@ public class EnemySpawner : MonoBehaviour
         for (int member = 0; member < selected.Length; member++)
         {
             int index = selected[member];
+            Enemy prefab = prefabs[index];
+            int spawnHealth = prefab == _enemyPrefab ? health[index] : Mathf.RoundToInt(prefab.MaxHealth);
             if (skipRequested?.Invoke() == true)
             {
-                onSkippedMember?.Invoke(health[index]);
+                onSkippedMember?.Invoke(spawnHealth);
                 continue;
             }
 
@@ -171,16 +173,16 @@ public class EnemySpawner : MonoBehaviour
 
             if (!fastMembers[index])
             {
-                SpawnMember(prefabs[index], health[index], position, roadEntry, members);
+                SpawnMember(prefab, spawnHealth, position, roadEntry, members);
             }
             else if (!HasPendingFastEnemies && HasFastCapacity(fastCapacity))
             {
-                SpawnFastEnemy(prefabs[index], health[index], position, members);
+                SpawnFastEnemy(prefab, spawnHealth, position, members);
             }
             else
             {
                 int group = RunDirector.Instance != null ? RunDirector.Instance.Pack : 0;
-                _pendingFastEnemies.Enqueue((prefabs[index], health[index], position, members, group, fastCapacity));
+                _pendingFastEnemies.Enqueue((prefab, spawnHealth, position, members, group, fastCapacity));
             }
             if (member < selected.Length - 1)
             {
