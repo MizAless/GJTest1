@@ -30,6 +30,7 @@ public class BandolierUpgradeScreen : MonoBehaviour
     private Font _font;
     private RectTransform _rewards;
     private CraftingPage _craftPage;
+    private Image _craftBackdrop;
     private ShopPage _shopPage;
     private Text _rewardsDone;
     private Text _coins;
@@ -57,12 +58,13 @@ public class BandolierUpgradeScreen : MonoBehaviour
         _view = Panel(canvas.transform, "Bandolier upgrades", Vector2.zero, Vector2.one,
             new Color(0.065f, 0.046f, 0.033f, 1));
         _view.gameObject.AddComponent<UpgradeTextMotionScope>();
+        _craftBackdrop = IntermissionWidgets.Backdrop(_view, "Workshop backdrop", "Upgrades/CraftWorkshopBackdrop");
         _heading = Label(_view, "Upgrade title", new Vector2(0.035f, 0.87f), new Vector2(0.72f, 0.965f), 27);
         _bandolierTitle = Label(_view, "Bandolier title", new Vector2(0.43f, 0.79f), new Vector2(0.97f, 0.86f), 20);
         _bandolierTitle.text = "ВАШ ПАТРОНТАШ";
         _rewards = Rect(_view, "Rewards page", Vector2.zero, Vector2.one);
-        _rewards.SetAsFirstSibling();
-        BuildRewardsBackdrop();
+        _rewards.SetSiblingIndex(1);
+        IntermissionWidgets.Backdrop(_rewards, "Dry gulch backdrop", "Upgrades/RewardChestDryGulch");
         RectTransform chestRoot = Rect(_rewards, "Reward chest", UpgradePresentation.ChestMouth,
             UpgradePresentation.ChestMouth);
         _chest = chestRoot.gameObject.AddComponent<RewardChestView>();
@@ -122,23 +124,6 @@ public class BandolierUpgradeScreen : MonoBehaviour
         _run.Economy.Inventory.Changed += OnInventoryChanged;
         _view.gameObject.SetActive(false);
         _presentation.gameObject.SetActive(false);
-    }
-
-    private void BuildRewardsBackdrop()
-    {
-        Sprite sprite = Resources.Load<Sprite>("Upgrades/RewardChestDryGulch");
-        if (sprite == null)
-        {
-            return;
-        }
-
-        RectTransform backdrop = Rect(_rewards, "Dry gulch backdrop", Vector2.zero, Vector2.one);
-        Image image = backdrop.gameObject.AddComponent<Image>();
-        image.sprite = sprite;
-        image.raycastTarget = false;
-        AspectRatioFitter fitter = backdrop.gameObject.AddComponent<AspectRatioFitter>();
-        fitter.aspectRatio = sprite.rect.width / sprite.rect.height;
-        fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
     }
 
     private void BuildConfirmation()
@@ -303,7 +288,9 @@ public class BandolierUpgradeScreen : MonoBehaviour
         HideTooltips();
         bool rewards = CurrentPage == IntermissionStage.Rewards;
         _rewards.gameObject.SetActive(rewards);
-        _craftPage.gameObject.SetActive(CurrentPage == IntermissionStage.Craft);
+        bool crafting = CurrentPage == IntermissionStage.Craft;
+        _craftBackdrop.gameObject.SetActive(crafting);
+        _craftPage.gameObject.SetActive(crafting);
         bool shop = CurrentPage == IntermissionStage.Shop;
         _shopPage.gameObject.SetActive(shop);
         _heading.enabled = !shop;

@@ -51,7 +51,8 @@ public class RunUI : MonoBehaviour
         _campfirePanel = PanelRect(_root, "Campfire screen", 0, 0, 0, 0, new Color32(29, 19, 24, 255));
         _campfirePanel.anchorMin = Vector2.zero;
         _campfirePanel.anchorMax = Vector2.one;
-        RectTransform card = PanelRect(_campfirePanel, "Campfire", 0, 0, 708, 450, new Color32(59, 38, 35, 255));
+        IntermissionWidgets.Backdrop(_campfirePanel, "Chapel courtyard backdrop", "Upgrades/CampfireChapelBackdrop");
+        RectTransform card = PanelRect(_campfirePanel, "Campfire", 0, 0, 708, 450, new Color32(38, 27, 33, 215));
         card.anchorMin = card.anchorMax = card.pivot = new Vector2(.5f, .5f);
         card.anchoredPosition = Vector2.zero;
 

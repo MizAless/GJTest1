@@ -19,6 +19,22 @@ internal static class IntermissionWidgets
         return rect;
     }
 
+    public static Image Backdrop(Transform parent, string name, string resource)
+    {
+        Sprite sprite = Resources.Load<Sprite>(resource);
+        Image image = Rect(parent, name, Vector2.zero, Vector2.one).gameObject.AddComponent<Image>();
+        image.sprite = sprite;
+        image.raycastTarget = false;
+        image.enabled = sprite != null;
+        if (sprite != null)
+        {
+            AspectRatioFitter fitter = image.gameObject.AddComponent<AspectRatioFitter>();
+            fitter.aspectRatio = sprite.rect.width / sprite.rect.height;
+            fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+        }
+        return image;
+    }
+
     public static Text Label(Transform parent, string name, Vector2 min, Vector2 max, int size, string value = "")
     {
         Text text = Rect(parent, name, min, max).gameObject.AddComponent<Text>();
