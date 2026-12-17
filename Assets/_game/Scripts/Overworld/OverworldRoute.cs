@@ -42,7 +42,7 @@ internal sealed class OverworldRoute
     {
         _random = new System.Random(seed);
         var previous = new List<Node>();
-        int earlyCampfire = _random.Next(1, 3);
+        const int earlyCampfire = 2;
         int lateCampfire = GameScript.WaveCount - _random.Next(1, 3);
         int shortLeg = _random.Next(1, GameScript.WaveCount);
         for (int wave = 1; wave <= GameScript.WaveCount; wave++)
@@ -65,13 +65,21 @@ internal sealed class OverworldRoute
             bool campfire = wave == earlyCampfire || wave == lateCampfire;
             previous = new List<Node> { encounter };
             bool extraBattle = wave != shortLeg;
-            bool battleFirst = extraBattle && _random.Next(2) == 0;
+            bool battleFirst = wave > 1 && extraBattle && _random.Next(2) == 0;
             if (battleFirst)
             {
                 previous = AddBattleChoices(previous, wave);
             }
 
-            previous = AddIntermission(previous, wave, campfire);
+            if (wave == 1)
+            {
+                previous = AddChoices(previous, wave, new List<RouteActivity> { RouteActivity.Rewards },
+                    optionalBattle: false);
+            }
+            else
+            {
+                previous = AddIntermission(previous, wave, campfire);
+            }
             if (extraBattle && !battleFirst)
             {
                 previous = AddBattleChoices(previous, wave);
