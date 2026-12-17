@@ -27,7 +27,7 @@ MonoBehaviour:
   MeleeWindup: 0.25
   ContactDistance: 0.8
   ApproachStopDistance: 0.65
-  RunFramesPerSecond: 5
+  RunFramesPerSecond: 3.3333333
   BlendRunFrames: 1
   Idle: {fileID: -8542243819703617236, guid: c4bddda7f24ac42418749a75d21e23cc, type: 3}
   RunA: {fileID: -1821901497363150241, guid: 8d0009133c0b0eb4c8150756fc5dca6c, type: 3}
