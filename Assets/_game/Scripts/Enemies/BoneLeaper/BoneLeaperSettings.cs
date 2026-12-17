@@ -18,7 +18,8 @@ public sealed class BoneLeaperSettings : ScriptableObject
     [Min(0.05f)] public float MeleeWindup = 0.25f;
     [Min(0.1f)] public float ContactDistance = 0.8f;
     [Min(0.1f)] public float ApproachStopDistance = 0.65f;
-    [Min(1)] public float RunFramesPerSecond = 10;
+    [Min(1)] public float RunFramesPerSecond = 5;
+    public bool BlendRunFrames = true;
     public Sprite Idle;
     public Sprite RunA;
     public Sprite RunB;

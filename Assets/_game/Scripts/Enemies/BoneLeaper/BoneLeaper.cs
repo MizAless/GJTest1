@@ -21,6 +21,8 @@ public sealed class BoneLeaper : EnemyBehaviour
     private PlayerHealth _health;
     private SpriteRenderer _tint;
     private SpriteRenderer _shadow;
+    private SpriteRenderer _runBlend;
+    private float _runBlendWeight;
     private Transform _healthBar;
     private float _initialDistance;
     private float _elapsed;
@@ -254,6 +256,7 @@ public sealed class BoneLeaper : EnemyBehaviour
     public override void OnEnemyDied()
     {
         State = BoneLeaperState.Dead;
+        UpdateRunBlend(null, 0f);
         StopTelegraph();
     }
 
@@ -282,11 +285,20 @@ public sealed class BoneLeaper : EnemyBehaviour
     private void UpdatePose()
     {
         Sprite pose = _settings.Idle;
+        Sprite nextRunPose = null;
+        float runBlendWeight = 0f;
         switch (State)
         {
             case BoneLeaperState.Running:
-                bool alternate = Mathf.FloorToInt(_elapsed * _settings.RunFramesPerSecond) % 2 == 1;
+                float framePosition = _elapsed * _settings.RunFramesPerSecond;
+                int frame = Mathf.FloorToInt(framePosition);
+                bool alternate = frame % 2 == 1;
                 pose = alternate ? _settings.RunB : _settings.RunA;
+                if (_settings.BlendRunFrames && pose != null)
+                {
+                    nextRunPose = alternate ? _settings.RunA : _settings.RunB;
+                    runBlendWeight = Mathf.SmoothStep(0f, 1f, framePosition - frame);
+                }
                 break;
             case BoneLeaperState.Preparing:
             case BoneLeaperState.ProvokedRoar:
@@ -311,6 +323,7 @@ public sealed class BoneLeaper : EnemyBehaviour
         }
         bool isFallen = State == BoneLeaperState.Falling || State == BoneLeaperState.Down;
         _visual.transform.localScale = _standingVisualScale * (isFallen ? FallenPoseScale : 1f);
+        UpdateRunBlend(nextRunPose, runBlendWeight);
 
         if (pose == null || pose == _currentSprite)
         {
@@ -324,6 +337,25 @@ public sealed class BoneLeaper : EnemyBehaviour
         _hitbox.size = new Vector3(size.x * 0.7f, size.y * 0.8f, 0.8f);
     }
 
+    private void UpdateRunBlend(Sprite nextPose, float weight)
+    {
+        _runBlendWeight = nextPose != null ? weight : 0f;
+        if (nextPose != null && _runBlend == null)
+        {
+            GameObject layer = new GameObject("Run frame blend");
+            layer.layer = _visual.gameObject.layer;
+            layer.transform.SetParent(_visual.transform, false);
+            _runBlend = layer.AddComponent<SpriteRenderer>();
+            _runBlend.sharedMaterial = _visual.sharedMaterial;
+            _runBlend.sortingLayerID = _visual.sortingLayerID;
+        }
+        if (_runBlend != null)
+        {
+            _runBlend.sprite = nextPose;
+            _runBlend.enabled = _runBlendWeight > 0f;
+        }
+    }
+
     private void LateUpdate()
     {
         if (_owner == null)
@@ -332,7 +364,15 @@ public sealed class BoneLeaper : EnemyBehaviour
         }
         int order = 80 - Mathf.RoundToInt(transform.position.z);
         _visual.sortingOrder = order;
-        _visual.color = _tint.color;
+        Color tint = _tint.color;
+        _visual.color = new Color(tint.r, tint.g, tint.b, tint.a * (1f - _runBlendWeight));
+        if (_runBlend != null && _runBlend.enabled)
+        {
+            _runBlend.sortingOrder = order + 1;
+            _runBlend.flipX = _visual.flipX;
+            _runBlend.flipY = _visual.flipY;
+            _runBlend.color = new Color(tint.r, tint.g, tint.b, tint.a * _runBlendWeight);
+        }
         _shadow.sortingOrder = order - 1;
         if (_healthBar == null)
         {
