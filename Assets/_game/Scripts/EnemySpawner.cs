@@ -173,7 +173,13 @@ public class EnemySpawner : MonoBehaviour
 
             if (!fastMembers[index])
             {
-                SpawnMember(prefab, spawnHealth, position, roadEntry, members);
+                float phase = (lane + 0.5f) * Mathf.PI + row * 0.35f;
+                float amplitude = StaticShooterStage.Instance != null
+                    && prefab == _enemyPrefab && roadEntry == null ? 0.75f : 0f;
+                float frequency = 1f + lane * 0.12f;
+                int group = RunDirector.Instance != null ? RunDirector.Instance.Pack : 0;
+                SpawnMember(prefab, spawnHealth, position, roadEntry, members, group,
+                    phase, amplitude, frequency);
             }
             else if (!HasPendingFastEnemies && HasFastCapacity(fastCapacity))
             {
@@ -202,10 +208,11 @@ public class EnemySpawner : MonoBehaviour
     }
 
     private static EnemyLife SpawnMember(Enemy prefab, int health, Vector3 position, Transform roadEntry,
-        List<EnemyLife> members, int? spawnGroup = null)
+        List<EnemyLife> members, int? spawnGroup = null, float pathPhase = 0f, float pathAmplitude = 0f,
+        float pathFrequency = 0f)
     {
         Enemy enemy = GameplayPool.Spawn(prefab, position, Quaternion.identity);
-        enemy.Configure(health, spawnGroup);
+        enemy.Configure(health, spawnGroup, pathPhase, pathAmplitude, pathFrequency);
         if (roadEntry != null)
         {
             enemy.SetRoadEntry(roadEntry.position);
