@@ -299,16 +299,22 @@ public class RunUI : MonoBehaviour
 
     private Text CreateDamageLabel(Transform storage)
     {
-        return Label(storage, "Hit damage", 0, 0, 140, 44, 30);
+        return Label(storage, "Hit damage", 0, 0, 140, 44, 26);
     }
 
-    public void Damage(Vector3 world,float amount,Color color) { StartCoroutine(FloatDamage(world,amount,color)); }
+    public void Damage(Vector3 world,float amount,Color color)
+    {
+        StartCoroutine(FloatDamage(world + Vector3.up * 0.8f, amount, color));
+    }
+
     IEnumerator FloatDamage(Vector3 world,float amount,Color color)
     {
         var text=GameplayPool.RentView("Hit damage label", CreateDamageLabel, _root);text.transform.SetAsFirstSibling();text.alignment=TextAnchor.MiddleCenter;text.text="−"+amount.ToString("0.#");text.color=color;
         var r=text.rectTransform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);
         RectTransformUtility.ScreenPointToLocalPointInRectangle(_root,Camera.main.WorldToScreenPoint(world),null,out var local);
-        float start=Time.time;while(Time.time-start<.55f) {float t=Time.time-start;r.anchoredPosition=local+Vector2.up*(20+t*65);text.color=new Color(color.r,color.g,color.b,1-t/.55f);yield return null;}
+        const float duration = 0.8f;
+        const float riseDistance = 48f;
+        float start=Time.time;while(Time.time-start<duration) {float t=(Time.time-start)/duration;r.anchoredPosition=local+Vector2.up*(20+t*riseDistance);text.color=new Color(color.r,color.g,color.b,1-t);yield return null;}
         GameplayPool.Release(text.gameObject);
     }
     void OnDestroy() { if(_canvas!=null) Destroy(_canvas.gameObject);if(Instance==this) Instance=null; }
