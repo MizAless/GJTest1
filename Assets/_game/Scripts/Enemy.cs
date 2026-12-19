@@ -66,13 +66,8 @@ public class Enemy : MonoBehaviour
     private RunEconomyContext _economy;
     private EnemyBehaviour _behaviour;
     private EnemyStatusParticles _statusParticles;
-    private float _pathPhase;
-    private float _pathAmplitude;
-    private float _pathFrequency;
-    private float _minimumSeparation = 0.9f;
     public int SpawnWave { get; private set; }
     public int SpawnGroup { get; private set; }
-    public bool UsesFormationPath { get; private set; }
     public const float NaturalOverloadThreshold = 5f;
     private const float DotTickInterval = 1f;
 
@@ -129,8 +124,7 @@ public class Enemy : MonoBehaviour
         _roadEntry = entry;
     }
 
-    public void Configure(int health, int? spawnGroup = null, float pathPhase = 0f,
-        float pathAmplitude = 0f, float pathFrequency = 0f)
+    public void Configure(int health, int? spawnGroup = null)
     {
         BindEconomy();
         SpawnGroup = spawnGroup ?? SpawnGroup;
@@ -154,12 +148,6 @@ public class Enemy : MonoBehaviour
         _receivedHits = 0;
         _projectileStaggerUntil = 0;
         _roadEntry = null;
-        UsesFormationPath = StaticShooterStage.Instance != null
-            && _behaviour == null && GetComponent<ApproachingEnemyVisual>() == null;
-        _pathPhase = pathPhase;
-        _pathAmplitude = pathAmplitude;
-        _pathFrequency = pathFrequency;
-        _minimumSeparation = Mathf.Max(0.9f, health >= 80 ? 1.65f : health >= 50 ? 1.15f : 0.9f);
         _sprite.flipX = false;
         Rigidbody2D body = GetComponent<Rigidbody2D>();
         body.velocity = Vector2.zero;
@@ -249,7 +237,7 @@ public class Enemy : MonoBehaviour
         StaticShooterStage stage = StaticShooterStage.Instance;
         if (stage != null)
         {
-            MoveAlongFormationPath(stage, movement);
+            transform.position = Vector3.MoveTowards(transform.position, stage.AttackLinePoint(transform.position), movement);
             return;
         }
 
@@ -257,55 +245,6 @@ public class Enemy : MonoBehaviour
         {
             transform.position = Vector3.MoveTowards(transform.position, _player.position, movement);
         }
-    }
-
-    private void MoveAlongFormationPath(StaticShooterStage stage, float movement)
-    {
-        Vector3 position = transform.position;
-        Vector3 target = stage.AttackLinePoint(position);
-        float progress = Mathf.InverseLerp(position.z, target.z, 0f);
-        float wave = Mathf.Sin(progress * Mathf.PI * _pathFrequency + _pathPhase) * _pathAmplitude
-            * Mathf.Sin(progress * Mathf.PI * 0.5f);
-        target.x += wave;
-
-        Vector3 delta = target - position;
-        if (delta.sqrMagnitude <= 0.0001f)
-        {
-            return;
-        }
-
-        Vector3 direction = delta.normalized;
-        float safeMovement = Mathf.Min(movement,
-            GetFormationMovementLimit(position, direction, movement));
-        transform.position += direction * safeMovement;
-    }
-
-    private float GetFormationMovementLimit(Vector3 position, Vector3 direction, float movement)
-    {
-        float allowed = movement;
-        foreach (Enemy other in G.Enemies)
-        {
-            if (other == null || other == this || !other.IsAlive || !other.UsesFormationPath)
-            {
-                continue;
-            }
-
-            Vector3 offset = other.transform.position - position;
-            float distance = offset.magnitude;
-            if (distance < 0.001f || distance >= _minimumSeparation)
-            {
-                continue;
-            }
-
-            float ahead = Vector3.Dot(offset, direction);
-            if (ahead <= 0f)
-            {
-                continue;
-            }
-
-            allowed = Mathf.Min(allowed, Mathf.Max(0f, distance - _minimumSeparation * 0.5f));
-        }
-        return allowed;
     }
 
     private void TryContactAttack()
