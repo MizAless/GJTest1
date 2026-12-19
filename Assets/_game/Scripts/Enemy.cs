@@ -70,7 +70,6 @@ public class Enemy : MonoBehaviour
     private float _pathAmplitude;
     private float _pathFrequency;
     private float _minimumSeparation = 0.9f;
-    private Vector3 _pathStart;
     public int SpawnWave { get; private set; }
     public int SpawnGroup { get; private set; }
     public bool UsesFormationPath { get; private set; }
@@ -160,7 +159,6 @@ public class Enemy : MonoBehaviour
         _pathPhase = pathPhase;
         _pathAmplitude = pathAmplitude;
         _pathFrequency = pathFrequency;
-        _pathStart = transform.position;
         _minimumSeparation = Mathf.Max(0.9f, health >= 80 ? 1.65f : health >= 50 ? 1.15f : 0.9f);
         _sprite.flipX = false;
         Rigidbody2D body = GetComponent<Rigidbody2D>();
@@ -264,20 +262,13 @@ public class Enemy : MonoBehaviour
     private void MoveAlongFormationPath(StaticShooterStage stage, float movement)
     {
         Vector3 position = transform.position;
-        Vector3 attackLine = stage.AttackLinePoint(position);
-        float travelDistance = _pathStart.z - attackLine.z;
-        if (travelDistance <= 0.01f)
-        {
-            return;
-        }
+        Vector3 target = stage.AttackLinePoint(position);
+        float progress = Mathf.InverseLerp(position.z, target.z, 0f);
+        float wave = Mathf.Sin(progress * Mathf.PI * _pathFrequency + _pathPhase) * _pathAmplitude
+            * Mathf.Sin(progress * Mathf.PI * 0.5f);
+        target.x += wave;
 
-        float progress = Mathf.Clamp01((_pathStart.z - position.z) / travelDistance);
-        float phase = progress * Mathf.PI * 2f * _pathFrequency + _pathPhase;
-        float wave = Mathf.Sin(phase) * _pathAmplitude * Mathf.Sin(progress * Mathf.PI * 0.5f);
-        float centerDrift = Mathf.Lerp(_pathStart.x, attackLine.x, progress);
-        Vector3 pathPoint = new Vector3(centerDrift + wave, position.y,
-            Mathf.Lerp(_pathStart.z, attackLine.z, progress));
-        Vector3 delta = pathPoint - position;
+        Vector3 delta = target - position;
         if (delta.sqrMagnitude <= 0.0001f)
         {
             return;
