@@ -153,13 +153,13 @@ public class EnemySpawner : MonoBehaviour
 
             int column = index % columns;
             int row = index / columns;
+            int lane = (index + laneRotation) % LaneCount;
             float angle = (baseAngle + (column - (columns - 1) * 0.5f) * ColumnAngle) * Mathf.Deg2Rad;
             Vector3 direction = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0);
             Vector3 position = origin + direction * (frontRadius + row * RowSpacing);
             if (StaticShooterStage.Instance != null)
             {
                 // Three advancing files, with depth-separated rows for piercing shots.
-                int lane = (index + laneRotation) % LaneCount;
                 position = new Vector3(-6.5f + lane * 6.5f + Random.Range(-0.4f, 0.4f),
                     0, 19 + index / LaneCount * 3.5f);
             }
